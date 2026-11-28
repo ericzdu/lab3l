@@ -120,8 +120,21 @@ def perform(script, task):
 
 
 def run(task="apple_to_plate", record_dir=None, video=False, viewer=False, auto_label=True,
-        grasp_assist=None):
-    """Run once; return (episode directory, labels dict, Script)."""
+        grasp_assist=None, seed=None):
+    """Run once; return (episode directory, labels dict, Script).
+
+    With `seed`, a scenario with a "randomize" block starts from that seed's
+    layout, masses and frictions (randomize.py), saved in the episode.
+    """
+    if seed is None:
+        return _run(task, record_dir, video, viewer, auto_label, grasp_assist, None)
+    import randomize
+    sample = randomize.sample(task, seed)
+    with randomize.applied(sample):
+        return _run(task, record_dir, video, viewer, auto_label, grasp_assist, sample)
+
+
+def _run(task, record_dir, video, viewer, auto_label, grasp_assist, sample):
     from episode_recorder import DEFAULT_RECORD_DIR, EpisodeRecorder
     from view_dual_arms import setup
     from workspace_scene import task_props
@@ -129,6 +142,9 @@ def run(task="apple_to_plate", record_dir=None, video=False, viewer=False, auto_
         raise ValueError(f"task must be one of {scripted_tasks()} (scenarios: left hand only)")
     props = task_props(task)
     model, data, controller, hands = setup("human", workspace=True, props=props)
+    if sample is not None:
+        from randomize import apply_physics
+        apply_physics(model, sample)
     assist = None
     if grasp_assist is None:
         grasp_assist = uses_assist(task)
@@ -139,7 +155,8 @@ def run(task="apple_to_plate", record_dir=None, video=False, viewer=False, auto_
     recorder = EpisodeRecorder(model, controller, hands, record_dir=record_dir or DEFAULT_RECORD_DIR,
                                task=task, source="scripted_demo", wrist_mode="human",
                                workspace=True, props=props, scale=.6, video=video,
-                               max_seconds=120, auto_label=auto_label, assist=assist)
+                               max_seconds=120, auto_label=auto_label, assist=assist,
+                               randomization=sample)
     handle = directory = None
     try:
         if viewer:
@@ -174,12 +191,55 @@ def main(argv=None):
     parser.add_argument("--record-dir", help="Episode folder (default: data/episodes in the project)")
     parser.add_argument("--video", action=argparse.BooleanOptionalAction, default=False)
     parser.add_argument("--viewer", action="store_true", help="Watch in the MuJoCo viewer (mjpython on macOS)")
+    parser.add_argument("--seed", type=int, default=None,
+                        help="Randomize the layout, masses and frictions from this seed "
+                             '(scenarios with a "randomize" block; saved in the episode)')
+    parser.add_argument("--episodes", type=int, default=1,
+                        help="With --seed: record this many episodes, seeds SEED, SEED+1, ...")
     parser.add_argument("--grasp-assist", action=argparse.BooleanOptionalAction, default=None,
                         help="Weld the closed hand to the object, flagged in the episode "
                              f"(default: on for {', '.join(ASSISTED_TASKS)} and scenarios)")
     args = parser.parse_args(argv)
+    if args.episodes < 1:
+        parser.error("--episodes must be at least 1")
+    if args.episodes > 1 and args.seed is None:
+        parser.error("--episodes needs --seed")
+    if args.seed is not None and args.seed < 0:
+        parser.error("--seed must be >= 0")
+    if args.seed is not None:
+        import randomize
+        if not randomize.spec(args.task):
+            parser.error(f'--seed: {args.task} has no "randomize" block in its scenario file')
+    if args.episodes > 1:
+        return run_batch(args)
     directory, labels, script = run(args.task, args.record_dir, video=args.video, viewer=args.viewer,
-                                    grasp_assist=args.grasp_assist)
+                                    grasp_assist=args.grasp_assist, seed=args.seed)
+    return report(labels, script)
+
+
+def run_batch(args):
+    """Record one episode per seed and print one line each, then the success count."""
+    import contextlib
+    import io
+    successes = 0
+    for seed in range(args.seed, args.seed + args.episodes):
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                directory, labels, _ = run(args.task, args.record_dir, video=args.video,
+                                           grasp_assist=args.grasp_assist, seed=seed)
+        except ValueError as exc:   # no valid layout for this seed
+            print(f"seed {seed}: skipped ({exc})")
+            continue
+        outcome = (labels or {}).get("outcome") or {}
+        ok = bool(outcome.get("success"))
+        successes += ok
+        result = "SUCCESS" if ok else f"FAIL ({outcome.get('failure_reason')})"
+        print(f"seed {seed}: {result}  {Path(directory).name if directory else ''}")
+    print(f"{successes}/{args.episodes} succeeded")
+    return 0 if successes == args.episodes else 1
+
+
+def report(labels, script):
     if labels is None:
         print("No labels (labeling failed or nothing recorded).")
         return 1

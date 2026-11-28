@@ -498,6 +498,9 @@ def parse_args():
                                 "cup_to_tray, apple_to_plate, block_to_plate, block_on_big_block, "
                                 "set_the_table, and each with _real (real 3D models); "
                                 "their props are added")
+    recording.add_argument("--seed", type=int, default=None,
+                           help="Randomize the scenario's layout, masses and frictions from this seed "
+                                '(needs a "randomize" block; one layout per launch, saved in episodes)')
     recording.add_argument("--operator", default="", help="Optional operator tag, e.g. initials")
     recording.add_argument("--video", action=argparse.BooleanOptionalAction, default=True,
                            help="Render operator/overview camera videos (default: on)")
@@ -558,6 +561,17 @@ def parse_args():
         parser.error("--auto-recenter needs live tracking (--address)")
     if len(args.operator) > 32:
         parser.error("--operator must be at most 32 characters")
+    args.randomization = None
+    if args.seed is not None:
+        import randomize
+        if args.seed < 0:
+            parser.error("--seed must be >= 0")
+        if not randomize.spec(args.task):
+            parser.error(f'--seed: --task {args.task} has no "randomize" block in its scenario file')
+        try:
+            args.randomization = randomize.sample(args.task, args.seed)
+        except ValueError as exc:
+            parser.error(f"--seed: {exc}")
     from episode_recorder import TASK_PATTERN
     if not TASK_PATTERN.match(args.task):
         parser.error("--task must be 1-40 letters, digits, '_' or '-'")
@@ -570,9 +584,18 @@ def parse_args():
 
 def main():
     args = parse_args()
+    if args.randomization is not None:
+        import randomize
+        # One layout for this whole launch: PROPS keeps it until the process exits.
+        randomize.place(args.randomization)
+        print(f"Randomized layout, seed {args.seed}: " + ", ".join(
+            f"{name} at ({v['xy'][0]:.3f}, {v['xy'][1]:.3f}) {v['yaw_degrees']:.0f} deg"
+            for name, v in args.randomization["objects"].items()), flush=True)
     mapper = WristMapper(args.scale)
     model, data, controller, hands = setup(args.wrist, workspace=args.workspace, props=args.props,
                                            scene_config=args.scene_config)
+    if args.randomization is not None:
+        randomize.apply_physics(model, args.randomization)
     finger_motion=FingerTransition(model) if not args.address else None
     assist = None
     if args.grasp_assist:
@@ -631,7 +654,7 @@ def main():
             scene_config=args.scene_config, scene_objects=args.scene_objects,
             video=args.video, video_fps=args.video_fps, video_size=args.video_size,
             max_seconds=args.max_episode_seconds, auto_label=not args.no_auto_label,
-            assist=assist)
+            assist=assist, randomization=args.randomization)
     record_notice = None
     end_reason = "viewer_closed"
     auto_recenter = AutoRecenter(args.recenter_window) if bridge and args.auto_recenter else None

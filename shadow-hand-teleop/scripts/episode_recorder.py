@@ -254,7 +254,7 @@ class EpisodeRecorder:
                  task="cup_to_tray", operator="", source="keyboard", wrist_mode="human",
                  workspace=True, props=(), scale=0.6, video=True, video_fps=30, video_size=(640, 480),
                  max_seconds=120.0, auto_label=True, assist=None, min_reset_seconds=3.0,
-                 scene_config=None, scene_objects=()):
+                 scene_config=None, scene_objects=(), randomization=None):
         if source not in SOURCES:
             raise ValueError(f"source must be one of {SOURCES}")
         if not TASK_PATTERN.match(task):
@@ -279,6 +279,9 @@ class EpisodeRecorder:
         self.scene_objects = tuple(scene_objects)
         self.tracked = self.props + self.scene_objects
         self.scene_info = self._scene_info()
+        # randomize.sample() result (seed and sampled values), or None: stored so
+        # a randomized episode can be rebuilt exactly.
+        self.randomization = randomization
         self.video = None
         if video:
             from episode_video import EpisodeVideo
@@ -503,6 +506,7 @@ class EpisodeRecorder:
             # Assisted episodes are flagged, never hidden; the labeler ignores this.
             "grasp_assist": self.assist is not None,
             "grasp_assist_activations": sum(event["kind"] == "assist_on" for event in self.events),
+            "randomization": self.randomization,
             "video": video,
             "labels": None,
         })

@@ -22,6 +22,12 @@ lists the steps to score:
 * Each step moves `object` onto `target` with one hand. Steps are done in any
   order and scored on the final state, like set_the_table.
 * `scripted` is read only by scripted_prop_tasks.py (grasp tweaks, assist).
+* `randomize` (optional) lets randomize.py vary the layout between episodes:
+  {"objects": {"apple": {"position_m": 0.03, "yaw_degrees": 180}},
+   "mass_scale": [0.8, 1.2], "friction_scale": [0.8, 1.2]}. Each listed object
+  starts up to position_m from its spot in x and y and turned up to
+  yaw_degrees either way; the scales multiply the listed objects' mass and
+  sliding friction. Nothing changes unless a seed is given (--seed).
 
 register() loads every file into workspace_scene: each asset object becomes a
 PROPS entry named <scenario>_<id>, and the scenario becomes a TASKS entry
@@ -136,7 +142,8 @@ def load(path):
         raise ValueError(f'name "{name}" must match the file name ({path.stem}.json)')
     if name in ws.TASKS:
         raise ValueError(f'name "{name}" is already a task; choose another')
-    unknown = set(config) - {"schema", "version", "name", "description", "objects", "steps", "scripted"}
+    unknown = set(config) - {"schema", "version", "name", "description", "objects", "steps", "scripted",
+                             "randomize"}
     if unknown:
         raise ValueError(f"unknown field(s) {sorted(unknown)}")
 
@@ -253,14 +260,64 @@ def load(path):
                 if field in value:
                     numbers(value[field], length, f"{label}.{field}")
 
+    randomize = _randomize(config.get("randomize"), objects)
+
     description = config.get("description", "")
     if not isinstance(description, str):
         raise ValueError("description must be text")
     scenario = {"name": name, "path": path.resolve(), "sha256": hashlib.sha256(raw).hexdigest(),
                 "description": description, "objects": objects, "steps": steps,
-                "scripted": scripted}
+                "scripted": scripted, "randomize": randomize}
     _check_layout(scenario)
     return scenario
+
+
+MAX_SHIFT = .20        # m: largest randomize position_m
+MAX_SCALE = 5.         # largest randomize mass/friction scale
+
+
+def _randomize(config, objects):
+    """Check a "randomize" block; return it keyed by PROPS name ({} if absent)."""
+    if config is None:
+        return {}
+    if not isinstance(config, dict) or set(config) - {"objects", "mass_scale", "friction_scale"}:
+        raise ValueError('randomize may only hold "objects", "mass_scale" and "friction_scale"')
+    table = config.get("objects")
+    if not isinstance(table, dict) or not table:
+        raise ValueError("randomize.objects must map object ids to ranges")
+    result = {"objects": {}}
+    for object_id, ranges in table.items():
+        label = f"randomize.objects.{object_id}"
+        if object_id not in objects:
+            raise ValueError(f'{label}: "{object_id}" is not one of this scenario\'s objects')
+        if not isinstance(ranges, dict) or not ranges or set(ranges) - {"position_m", "yaw_degrees"}:
+            raise ValueError(f'{label} may hold "position_m" and "yaw_degrees"')
+        shift = _number(ranges.get("position_m", 0), f"{label}.position_m")
+        turn = _number(ranges.get("yaw_degrees", 0), f"{label}.yaw_degrees")
+        if not 0 <= shift <= MAX_SHIFT:
+            raise ValueError(f"{label}.position_m must be 0-{MAX_SHIFT} m")
+        if not 0 <= turn <= 180:
+            raise ValueError(f"{label}.yaw_degrees must be 0-180")
+        result["objects"][objects[object_id]["prop"]] = {"position_m": shift, "yaw_degrees": turn}
+    for key in ("mass_scale", "friction_scale"):
+        if key not in config:
+            continue
+        value = config[key]
+        if not isinstance(value, list) or len(value) != 2:
+            raise ValueError(f"randomize.{key} must be [low, high]")
+        low, high = (_number(v, f"randomize.{key}") for v in value)
+        if not 0 < low <= high <= MAX_SCALE:
+            raise ValueError(f"randomize.{key} needs 0 < low <= high <= {MAX_SCALE}")
+        result[key] = (low, high)
+    return result
+
+
+def off_worktop(name):
+    """True if a placed PROPS object's footprint is not fully on the worktop."""
+    outline = footprint_polygon(name)
+    low, high = outline.min(axis=0), outline.max(axis=0)
+    return bool(low[0] < WORKTOP_X[0] or high[0] > WORKTOP_X[1]
+                or low[1] < WORKTOP_Y[0] or high[1] > WORKTOP_Y[1])
 
 
 def _check_layout(scenario):
@@ -272,10 +329,7 @@ def _check_layout(scenario):
         for object_id, entry in scenario["objects"].items():
             if "spec" not in entry:
                 continue
-            outline = footprint_polygon(entry["prop"])
-            low, high = outline.min(axis=0), outline.max(axis=0)
-            if low[0] < WORKTOP_X[0] or high[0] > WORKTOP_X[1] \
-                    or low[1] < WORKTOP_Y[0] or high[1] > WORKTOP_Y[1]:
+            if off_worktop(entry["prop"]):
                 raise ValueError(f'"{object_id}" at {list(entry["spec"]["xy"])} is not fully on the '
                                  f"worktop (x {WORKTOP_X[0]}-{WORKTOP_X[1]}, y {WORKTOP_Y[0]}-{WORKTOP_Y[1]})")
         props = [o["prop"] for o in scenario["objects"].values()]
@@ -309,6 +363,8 @@ def _add(scenario):
     common = {"scenario": name, "extras": extras,
               "grasp_assist": scenario["scripted"].get("grasp_assist", True),
               "place_offsets": offsets}
+    if scenario["randomize"]:
+        common["randomize"] = scenario["randomize"]
     single = lambda step: {"object": step["object"], "target": step["target"],
                            "upright": step["upright"], "hand": step["hand"]}
     if len(scenario["steps"]) == 1:
