@@ -15,6 +15,9 @@ TABLE_TOP = .60
 # Tray outer half-extents (x, y) and rim wall half-thickness.
 TRAY_HALF_EXTENTS = (.10, .075)
 TRAY_RIM_THICKNESS = .005
+TRAY_FLOOR = .012          # top of the tray's base above the table (where things rest)
+TRAY_RIM_TOP = .038        # top of the rim above the table (what a held object must clear)
+TRAY_RIM_HALF_HEIGHT = .016
 # Cup outer radius and half-height; its free-joint origin is the cup centre.
 CUP_RADIUS = .034
 CUP_HALF_HEIGHT = .057
@@ -41,11 +44,11 @@ def add_workspace(scene):
                 size=[.025,.025,LEG_HALF_HEIGHT], rgba=[.22,.24,.27,1])
     tray=scene.worldbody.add_body(name="tray",pos=[*TRAY_CENTER,TABLE_TOP])
     tray.add_geom(name="tray_base",type=mujoco.mjtGeom.mjGEOM_BOX,
-        pos=[0,0,.006],size=[*TRAY_HALF_EXTENTS,.006],rgba=[.22,.55,.58,1],
+        pos=[0,0,TRAY_FLOOR/2],size=[*TRAY_HALF_EXTENTS,TRAY_FLOOR/2],rgba=[.22,.55,.58,1],
         friction=[1,.01,.001])
     for axis in (0,1):
         for sign in (-1,1):
-            pos=[0,0,.022]; size=[*TRAY_HALF_EXTENTS,.016]
+            pos=[0,0,TRAY_RIM_TOP-TRAY_RIM_HALF_HEIGHT]; size=[*TRAY_HALF_EXTENTS,TRAY_RIM_HALF_HEIGHT]
             pos[axis]=sign*TRAY_HALF_EXTENTS[axis]
             size[axis]=TRAY_RIM_THICKNESS
             tray.add_geom(name=f"tray_rim_{axis}_{sign}",type=mujoco.mjtGeom.mjGEOM_BOX,

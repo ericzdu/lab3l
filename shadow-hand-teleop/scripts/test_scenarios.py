@@ -219,6 +219,8 @@ class CommittedScenarioTests(unittest.TestCase):
         scenarios.register(quiet=True)
         self.assertEqual(scenarios.ERRORS, {})
         self.assertIn("fruit_to_plate", scenarios.LOADED)
+        for name in ("apple_to_tray", "fruit_two_hands"):
+            self.assertIn(name, scenarios.LOADED)
 
 
 @unittest.skipUnless(renderer_available(), "mujoco.Renderer unavailable (no GL context)")

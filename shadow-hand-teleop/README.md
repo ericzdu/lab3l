@@ -315,7 +315,9 @@ datasets under its own name (`scene/<prop>_pose`, `contacts/hand_<prop>`,
 
 The tray is only within the right hand's reach and the plate and big block
 only within the left's, so each task is one-handed (`scripts/test_prop_tasks.py`
-checks this). `set_the_table` is two steps (`"steps"` in `TASKS`): the labeler
+checks this). The built-in tasks' scripted demos use the left hand; scenario
+files can use either or both (`apple_to_tray` is right-handed,
+`fruit_two_hands` uses the right for the apple and the left for the banana). `set_the_table` is two steps (`"steps"` in `TASKS`): the labeler
 splits the episode at the hand's switch to the second object and labels each
 part as its own pick-and-place, with an `object` key on segments and events;
 the outcome holds `order` and per-step results, and fails with e.g.

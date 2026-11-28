@@ -1,9 +1,11 @@
-"""Deterministic left-hand demos of the prop tasks: onto the plate, stacking, setting the table.
+"""Deterministic demos of the prop tasks: onto the plate, stacking, setting the table.
 
 Tasks: apple_to_plate, block_to_plate, block_on_big_block, set_the_table
 (apple then block onto the plate, one after the other), and the same four
 with _real: the real 3D models (workspace_scene.PROPS real_*), the team's SAM 3D
-fruit, and any scenario file (scenarios.py) whose steps are all left-handed.
+fruit, and any scenario file (scenarios.py). Built-in tasks use the left hand;
+a scenario step uses the hand it names, so right-hand and two-hand scenarios
+run too (the right hand mirrors the left's grasp across the forearm).
 
 Same method as scripted_cup_to_tray.py: only controller targets within the
 operator's clip box and reach cap, plus FingerTransition open/close. The hand
@@ -22,9 +24,11 @@ import numpy as np
 
 from scripted_cup_to_tray import SLOW, Script
 
-SIDE = "left"
+SIDE = "left"          # built-in tasks, and steps that name no hand
+SIDES = ("left", "right")
 # Object centre minus wrist site when the palm-down left hand closes over it:
 # ahead of the wrist (fingers +x), toward the thumb (-y), below the palm.
+# The right hand is the mirror image: its thumb is toward +y (mirror_offset).
 GRASP_OFFSET = np.array([.10, -.03, -.03])
 LIFT = .08
 # Per-object exceptions for the scripted hand (not used by the scene or labels):
@@ -35,7 +39,8 @@ LIFT = .08
 SCRIPTED_GRASP = {"sam_apple": {"offset": (.10, -.03, -.02)},
                   "banana": {"at": (-.030, 0)}}
 # The same tweaks for scenario props using those meshes (by asset id), unless
-# the scenario file gives its own (scripted.grasp).
+# the scenario file gives its own (scripted.grasp). Offsets are written for the
+# left hand and mirrored for the right; "at" is in the object's frame and is not.
 ASSET_GRASP = {"apple": SCRIPTED_GRASP["sam_apple"], "banana": SCRIPTED_GRASP["banana"]}
 # Tasks whose scripted demo uses grasp assist by default (flagged in the
 # episode). This palm-down fist cannot hold the team's fruit reliably on its
@@ -55,12 +60,26 @@ PLACE_OFFSETS = {"set_the_table": {"apple": (0, -.03), "block": (0, .035)},
 
 
 def scripted_tasks():
-    """Built-in SCRIPTED_TASKS plus every scenario whose steps are all left-handed."""
+    """Built-in SCRIPTED_TASKS plus every scenario (any mix of left- and right-hand steps)."""
     from workspace_scene import TASKS, task_steps
     scenario_tasks = [name for name, spec in TASKS.items()
                       if "scenario" in spec and "part_of" not in spec
-                      and all(TASKS[step].get("hand") == SIDE for step in task_steps(name))]
+                      and all(step_side(step) in SIDES for step in task_steps(name))]
     return (*SCRIPTED_TASKS, *scenario_tasks)
+
+
+def step_side(step):
+    """The hand a single-step task uses: the scenario's "hand", else the left."""
+    from workspace_scene import TASKS
+    return TASKS.get(step, {}).get("hand", SIDE)
+
+
+def mirror_offset(offset, side):
+    """A left-hand grasp offset (object minus wrist) for `side`: flip y for the right."""
+    offset = np.array(offset, dtype=float)
+    if side == "right":
+        offset[1] = -offset[1]
+    return offset
 
 
 def uses_assist(task):
@@ -77,27 +96,51 @@ def grasp_tweaks(obj):
     return SCRIPTED_GRASP.get(obj) or spec.get("scripted_grasp") or ASSET_GRASP.get(spec.get("asset"), {})
 
 
-def place_object(script, obj, target, offset=(0, 0)):
-    """Pick `obj` up palm down and set it on `target` (plate or big block)."""
+def target_top(data, target):
+    """Height of the surface an object is set down on."""
+    from workspace_scene import TABLE_TOP, TRAY_FLOOR, object_half_height
+    if target == "tray":   # the tray body sits on the table: its floor, not its rim
+        return TABLE_TOP + TRAY_FLOOR
+    return data.body(target).xpos[2] + object_half_height(target)
+
+
+def target_lift(target):
+    """How high the held object's bottom must rise to clear `target`."""
+    from workspace_scene import TRAY_RIM_TOP, object_half_height
+    if target == "tray":
+        return TRAY_RIM_TOP + .02   # rim height plus margin
+    return 2 * object_half_height(target) + .02
+
+
+def use_side(script, side):
+    """Point the Script at `side`'s arm, palm down from its home orientation."""
+    if script.side != side:
+        script.side = side
+        script.rotation = script.controller.home_rotations[side].copy()
+
+
+def place_object(script, obj, target, offset=(0, 0), side=SIDE):
+    """Pick `obj` up palm down with `side`'s hand and set it on `target` (plate, block or tray)."""
     from workspace_scene import object_half_height, object_start
+    use_side(script, side)
     data, sites = script.data, script.controller.sites
     # Lift high enough that the object's bottom clears the target's top.
-    lift = max(LIFT, 2 * object_half_height(target) + .02)
+    lift = max(LIFT, target_lift(target))
     from workspace_scene import PROPS
     special = grasp_tweaks(obj)
     # "at" is in the object's own frame: turn it with a scenario prop's yaw.
     yaw = np.deg2rad(PROPS.get(obj, {}).get("yaw", 0.))
     turn = np.array([[np.cos(yaw), -np.sin(yaw)], [np.sin(yaw), np.cos(yaw)]])
     at = np.r_[turn @ np.asarray(special.get("at", (0, 0)), dtype=float), 0]
-    grasp_offset = np.asarray(special.get("offset", GRASP_OFFSET))
+    grasp_offset = mirror_offset(special.get("offset", GRASP_OFFSET), side)
     grasp = np.r_[data.body(obj).xpos[:2], object_start(obj)[2]] + at - grasp_offset
     script.move(grasp + [0, 0, LIFT])                        # above the object
     script.move(grasp, speed=SLOW)                           # lower the palm onto it
     script.hand(closed=True)
     script.move(grasp + [0, 0, lift], speed=SLOW)            # lift
     # Aim from where the object actually sits in the hand, as an operator would.
-    held = data.body(obj).xpos - data.site_xpos[sites[SIDE]]
-    top = data.body(target).xpos[2] + object_half_height(target)
+    held = data.body(obj).xpos - data.site_xpos[sites[side]]
+    top = target_top(data, target)
     place = np.r_[data.body(target).xpos[:2] + offset, top + object_half_height(obj)] - held
     script.move(place + [0, 0, LIFT])                        # over the target
     # Let go 6 mm above the target, the middle of the range every task passed
@@ -115,7 +158,7 @@ def perform(script, task):
     script.hold(.5)
     for step in task_steps(task):
         obj, target = TASKS[step]["object"], TASKS[step]["target"]
-        place_object(script, obj, target, offsets.get(obj, (0, 0)))
+        place_object(script, obj, target, offsets.get(obj, (0, 0)), step_side(step))
     script.hold(.8)                                          # let the labeler see it settle
 
 
@@ -124,9 +167,9 @@ def run(task="apple_to_plate", record_dir=None, video=False, viewer=False, auto_
     """Run once; return (episode directory, labels dict, Script)."""
     from episode_recorder import DEFAULT_RECORD_DIR, EpisodeRecorder
     from view_dual_arms import setup
-    from workspace_scene import task_props
+    from workspace_scene import task_props, task_steps
     if task not in scripted_tasks():
-        raise ValueError(f"task must be one of {scripted_tasks()} (scenarios: left hand only)")
+        raise ValueError(f"task must be one of {scripted_tasks()}")
     props = task_props(task)
     model, data, controller, hands = setup("human", workspace=True, props=props)
     assist = None
@@ -147,7 +190,8 @@ def run(task="apple_to_plate", record_dir=None, video=False, viewer=False, auto_
             from view_dual_arms import configure_camera
             handle = mujoco.viewer.launch_passive(model, data)
             configure_camera(handle.cam, workspace=True)
-        script = Script(model, data, controller, hands, recorder, handle, side=SIDE)
+        script = Script(model, data, controller, hands, recorder, handle,
+                        side=step_side(task_steps(task)[0]))
         script.assist = assist
         recorder.start(data)
         perform(script, task)

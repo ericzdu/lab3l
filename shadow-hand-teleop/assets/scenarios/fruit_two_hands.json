@@ -1,0 +1,15 @@
+{
+  "schema": "lab3l.scenario",
+  "version": 1,
+  "name": "fruit_two_hands",
+  "description": "The team's SAM 3D apple into the tray with the right hand, then the banana onto the plate with the left.",
+  "objects": [
+    {"id": "apple", "asset": "apple", "position_m": [0.24, 0.04], "yaw_degrees": 0},
+    {"id": "banana", "asset": "banana", "position_m": [0.36, 0.30], "yaw_degrees": 0},
+    {"id": "plate", "prop": "real_plate"}
+  ],
+  "steps": [
+    {"object": "apple", "target": "tray", "hand": "right"},
+    {"object": "banana", "target": "plate", "hand": "left"}
+  ]
+}
