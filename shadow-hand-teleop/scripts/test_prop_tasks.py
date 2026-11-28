@@ -345,7 +345,7 @@ def parse_args_for(argv):
 
 
 class ScriptedPlateTests(unittest.TestCase):
-    """Like test_scripted_cup_to_tray: each left-hand prop task is solvable within
+    """Like test_scripted_cup_to_tray: each prop task is solvable within
     the operator's limits and labels as SUCCESS end to end (record, save, label)."""
     def test_scripted_prop_tasks_succeed(self):
         import contextlib
@@ -368,6 +368,36 @@ class ScriptedPlateTests(unittest.TestCase):
                 self.assertEqual(metadata["grasp_assist"], task in ASSISTED_TASKS)
                 if task in ASSISTED_TASKS:
                     self.assertGreaterEqual(metadata["grasp_assist_activations"], 1)
+
+    def test_right_and_two_hand_scenarios_succeed(self):
+        """HOL-62: scenario steps use the hand they name, right or left."""
+        import contextlib
+        import io
+        import scenarios
+        from scripted_prop_tasks import run, scripted_tasks
+        from test_scripted_cup_to_tray import is_subsequence, phase_order
+        scenarios.register(quiet=True)
+        expected = {"apple_to_tray": {"apple_to_tray": "right"},
+                    "fruit_two_hands": {"fruit_two_hands_apple": "right",
+                                        "fruit_two_hands_banana": "left"}}
+        for task, sides in expected.items():
+            self.assertIn(task, scripted_tasks())
+            with self.subTest(task=task), tempfile.TemporaryDirectory() as folder, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                _, labels, script = run(task, folder)
+                outcome = labels["outcome"]
+                self.assertTrue(outcome["success"], outcome)
+                self.assertLess(script.max_reach_error, 1e-9)   # never clipped
+                steps = outcome.get("steps") or {task: outcome}
+                self.assertEqual({step: steps[step]["active_side"] for step in sides}, sides)
+                self.assertTrue(is_subsequence(["reach", "grasp", "lift", "transport", "release"],
+                                               phase_order(labels)), phase_order(labels))
+
+    def test_mirror_offset_flips_only_y_for_the_right_hand(self):
+        from scripted_prop_tasks import GRASP_OFFSET, mirror_offset
+        np.testing.assert_allclose(mirror_offset(GRASP_OFFSET, "left"), GRASP_OFFSET)
+        np.testing.assert_allclose(mirror_offset(GRASP_OFFSET, "right"),
+                                   GRASP_OFFSET * [1, -1, 1])
 
 
 if __name__ == "__main__":

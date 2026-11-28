@@ -37,7 +37,6 @@ import scenarios
 # toward the midline), with the palm 2 cm above the object's top. As test_prop_tasks.
 GRASP_XY = {"left": np.array([.10, -.04]), "right": np.array([.10, .04])}
 REACH_TOLERANCE = .01      # m between the wrist goal and where the wrist settles
-TRAY_TOP = .038            # tray rim height above the table
 REST_SECONDS = 2.
 REST_MOVE = .01            # m an object may shift while settling
 REST_TILT = 5.             # degrees
@@ -60,8 +59,8 @@ def _resolve(name_or_path):
 
 
 def _target_top(target):
-    from workspace_scene import TABLE_TOP, object_half_height
-    return TABLE_TOP + (TRAY_TOP if target == "tray" else 2 * object_half_height(target))
+    from workspace_scene import TABLE_TOP, TRAY_RIM_TOP, object_half_height
+    return TABLE_TOP + (TRAY_RIM_TOP if target == "tray" else 2 * object_half_height(target))
 
 
 def _target_xy(target):
@@ -188,7 +187,7 @@ def run_check(name, snapshot_path=None, scripted=False, out=print):
     if scripted:
         from scripted_prop_tasks import scripted_tasks
         if name not in scripted_tasks():
-            report(False, "scripted demo", "the scripted hand is left-handed; this scenario has right-hand steps")
+            report(False, "scripted demo", "no scripted demo for this scenario")
         else:
             from scripted_prop_tasks import run
             with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
@@ -256,7 +255,7 @@ def main(argv=None):
     check = commands.add_parser("check", help="Validate, rest, reach (and scripted) checks")
     check.add_argument("scenario", help="Name in assets/scenarios, or a path to a .json file")
     check.add_argument("--snapshot", help="Write an overview + top view PNG here")
-    check.add_argument("--scripted", action="store_true", help="Also run the scripted demo (left hand)")
+    check.add_argument("--scripted", action="store_true", help="Also run the scripted demo")
     new = commands.add_parser("new", help="Write a scenario file from flags, then check it")
     new.add_argument("name")
     new.add_argument("--object", action="append", default=[], dest="objects", metavar="ID=ASSET@X,Y[,YAW]")

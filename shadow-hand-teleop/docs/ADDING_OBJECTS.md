@@ -140,8 +140,11 @@ says what to score. No Python edits: it shows up as a task in the sim
 
 The worktop runs x 0.16-1.08, y -0.58-0.58 (x away from the operator, +y to
 their left). The left hand works the left of the table (the plate is at
-`[0.23, 0.18]`); the right hand's area around the cup and tray is small, so
-expect to try a few spots there (`check` says how far off the hand is).
+`[0.23, 0.18]`). The right hand reaches low only near the middle of the table:
+around the cup it is 40-75 mm short, but at x 0.18-0.30, y 0.00-0.06 it reaches
+within 1 mm, which is just clear of the tray (y up to -0.015). `apple_to_tray`
+puts the apple at `[0.24, 0.04]` for the right hand; `check` says how far off
+the hand is anywhere else.
 
 Write it by hand, or from flags (`new` then runs `check`):
 
@@ -161,8 +164,10 @@ the worktop and at least 5 mm from the others, the cup and the tray); each
 object resting where it starts for 2 s; each step's hand reaching the object
 and the target (the simulated reach test from `test_prop_tasks`; on failure it
 says whether the other hand would reach). `--snapshot` renders the overview
-and a top view; `--scripted` runs the scripted demo (left-hand scenarios
-only) and reports its label. A file with an error is skipped at start-up with
+and a top view; `--scripted` runs the scripted demo and reports its label.
+The scripted hand for each step is the one the step names: left, right, or
+both across steps (`fruit_two_hands`). Grasp offsets in `scripted.grasp` are
+written for the left hand and mirrored for the right. A file with an error is skipped at start-up with
 a warning, and `--task` with its name stops with that error.
 
 Run it:

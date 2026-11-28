@@ -94,10 +94,10 @@ def waypoints(controller, held_offset=GRASP_OFFSET):
     held_offset is the cup-minus-wrist offset while carrying; the cup can
     slide a few centimetres in the hand while the fingers close.
     """
-    from workspace_scene import CUP_HALF_HEIGHT, CUP_START, TABLE_TOP, TRAY_CENTER
+    from workspace_scene import CUP_HALF_HEIGHT, CUP_START, TABLE_TOP, TRAY_CENTER, TRAY_FLOOR
     grasp = CUP_START - GRASP_OFFSET
-    # Cup resting on the tray base (12 mm thick), centred in the tray.
-    place = np.array([*TRAY_CENTER, TABLE_TOP + .012 + CUP_HALF_HEIGHT]) - held_offset
+    # Cup resting on the tray base, centred in the tray.
+    place = np.array([*TRAY_CENTER, TABLE_TOP + TRAY_FLOOR + CUP_HALF_HEIGHT]) - held_offset
     home = controller.home[SIDE]
     return {
         # Palm down, out to the side and a little up: the turned hand's

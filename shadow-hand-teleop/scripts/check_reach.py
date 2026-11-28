@@ -271,10 +271,10 @@ def placement(controller, side, wrap, cup_start, tray_center, tray_rest, inner, 
 
 def summarize(records, sides):
     from workspace_scene import (CUP_HALF_HEIGHT, CUP_RADIUS, CUP_START, TABLE_TOP, TRAY_CENTER,
-                                 TRAY_HALF_EXTENTS, TRAY_RIM_THICKNESS)
+                                 TRAY_FLOOR, TRAY_HALF_EXTENTS, TRAY_RIM_THICKNESS)
     probe = Probe()
     controller = probe.controller
-    tray_rest = TABLE_TOP + .012 + CUP_HALF_HEIGHT
+    tray_rest = TABLE_TOP + TRAY_FLOOR + CUP_HALF_HEIGHT
     # Cup centre inside the inner rim, with the cup body clear of the rim.
     inner = np.asarray(TRAY_HALF_EXTENTS) - TRAY_RIM_THICKNESS - CUP_RADIUS
     report = dict(scene=dict(table_top=TABLE_TOP, cup_start=CUP_START.tolist(),
