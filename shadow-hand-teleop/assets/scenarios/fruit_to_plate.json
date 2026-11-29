@@ -14,5 +14,14 @@
   ],
   "scripted": {
     "place_offset": {"apple": [0, -0.035], "banana": [0, 0.03]}
+  },
+  "randomize": {
+    "objects": {
+      "apple": {"position_m": 0.03, "yaw_degrees": 180},
+      "banana": {"position_m": 0.02, "yaw_degrees": 20},
+      "plate": {"position_m": 0.02}
+    },
+    "mass_scale": [0.8, 1.2],
+    "friction_scale": [0.8, 1.2]
   }
 }

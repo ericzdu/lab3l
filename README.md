@@ -24,6 +24,8 @@ robot policy training.
 - **Real 3D objects:** import a mesh (e.g. from a photo via SAM 3D) as an
   object with an accurate collision shape and real size and mass; `_real`
   copies of the prop tasks use real models (YCB scans as placeholders).
+- **Randomized layouts:** scenario files can vary object spots, yaw, mass and
+  friction from a seed (`--seed`); each episode stores its seed and values.
 - **Research UI (`ui/`):** a read-only browser view of recorded datasets.
 
 ## Quick start

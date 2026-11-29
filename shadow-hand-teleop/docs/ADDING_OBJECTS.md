@@ -137,6 +137,7 @@ says what to score. No Python edits: it shows up as a task in the sim
 | `objects[].extra` | `true`: on the table, never scored. Objects no step uses are unscored anyway |
 | `steps[]` | `object` onto `target` (an object id, or `tray`; `cup` is also an object) with `hand` (`left`/`right`); `upright` optional. Several steps are done in any order and scored on the final state |
 | `scripted` | Scripted demo only: `grasp_assist` (default true), `grasp.<id>.offset` / `.at`, `place_offset.<id>` |
+| `randomize` | Optional, used only with `--seed`: `objects.<id>.position_m` (shift up to this far in x and y), `objects.<id>.yaw_degrees` (turn up to this far either way), `mass_scale` and `friction_scale` ([low, high], applied to the listed objects). See *Randomized layouts* below |
 
 The worktop runs x 0.16-1.08, y -0.58-0.58 (x away from the operator, +y to
 their left). The left hand works the left of the table (the plate is at
@@ -183,6 +184,33 @@ it under that name). Episodes also store the scenario file's sha256 under
 Committed scenarios join the reach test in `test_prop_tasks`; the scripted
 demo test covers only the built-in tasks, so a hard-to-grasp object never
 breaks the suite.
+
+### Randomized layouts
+
+A scenario with a `randomize` block can start each episode from a different
+layout. Nothing changes unless you pass a seed:
+
+```sh
+.venv/bin/python scripts/scripted_prop_tasks.py --task fruit_to_plate --seed 0 --episodes 50
+./run_human_arms.command --task fruit_to_plate --seed 7      # one layout per launch
+```
+
+For each seed, `scripts/randomize.py` moves and turns every listed object
+within its range and draws again until the layout is usable: every object on
+the worktop, no footprints overlapping, and each step's hand reaching the
+object and its target (the same test as `check`). It then scales each listed
+object's mass (and inertia) and sliding friction. The same seed always gives
+the same layout, and each episode stores the seed, the sampled spots, yaws
+and scales under `metadata.randomization`, so it can be rebuilt with
+`randomize.sample(task, seed)`. Randomized masses and frictions are
+simulation values, not measurements. Size and appearance are not randomized
+yet. If no usable layout turns up in 200 tries, the seed is skipped with an
+error saying what failed last: make the ranges smaller.
+
+`--episodes` prints one line per seed and the success count. With
+`fruit_to_plate`'s ranges the scripted demo succeeds on about 7 in 10 seeds:
+its grasp is tuned for the default pose, so some turned apples and moved
+bananas fail. Those episodes are labeled with the reason and kept as data.
 
 The built-in tasks stay in `TASKS` in `scripts/workspace_scene.py`, with props
 in `PROPS`; add there only for something a scenario cannot express.
