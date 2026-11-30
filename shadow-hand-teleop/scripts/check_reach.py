@@ -357,6 +357,48 @@ def run(sides=SIDES, step=.02, settle=3., workers=None, orientations=ORIENTATION
     return records + gather(refine_point, fine)
 
 
+# HOL-50 drawer: wrist minus handle-bar centre for a palm-down hook (fingers
+# over the bar, middle phalanges curled down behind it), for the LEFT hand;
+# y is mirrored for the right. The bar sits under the middle phalanges, about
+# 17 cm ahead of the wrist site, and 2 cm below the finger axis.
+DRAWER_HOOK = np.array([-.17, .01, .02])
+DRAWER_PATH_POINTS = 13
+
+
+def hook_offset(side):
+    return DRAWER_HOOK * ([1, 1, 1] if side == "left" else [1, -1, 1])
+
+
+def drawer_path(side, name="drawer", points=DRAWER_PATH_POINTS):
+    """Wrist targets that hook `name`'s handle closed and follow it to fully open."""
+    from workspace_scene import ARTICULATED, handle_center
+    travel = ARTICULATED[name]["travel"]
+    return [handle_center(name, opening) + hook_offset(side)
+            for opening in np.linspace(0, travel, points)]
+
+
+def drawer_clearance(controller, side, name="drawer"):
+    """Smallest limit_clearance (m) over the hook pose along the whole pull path."""
+    return min(limit_clearance(controller, side, target) for target in drawer_path(side, name))
+
+
+def drawer_report(name="drawer"):
+    """{side: clearance} for the drawer at its PROPS spot, and the same spot mirrored to the other side."""
+    import workspace_scene as ws
+    from view_dual_arms import setup
+    _, _, controller, _ = setup("human", workspace=True)
+    spot = ws.PROPS[name]["xy"]
+    report = {}
+    try:
+        for side in SIDES:
+            # Put the cabinet in front of that hand (mirror y) for the comparison.
+            ws.PROPS[name]["xy"] = (spot[0], abs(spot[1]) * (1 if side == "left" else -1))
+            report[side] = {"xy": list(ws.PROPS[name]["xy"]), "clearance": drawer_clearance(controller, side, name)}
+    finally:
+        ws.PROPS[name]["xy"] = spot
+    return report
+
+
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -366,6 +408,8 @@ def parse_args(argv=None):
                         help="Max sim seconds per target; stops early once the wrist is still (default 3)")
     parser.add_argument("--workers", type=int, default=0, help="Processes (default: CPU count - 1)")
     parser.add_argument("--json", help="Write every grid point and the summary to this file")
+    parser.add_argument("--drawer", action="store_true",
+                        help="Only check the HOL-50 drawer's hook pose along its pull path, per hand")
     args = parser.parse_args(argv)
     if not np.isfinite(args.step) or not .005 <= args.step <= .1:
         parser.error("--step must be between 0.005 and 0.1")
@@ -378,6 +422,13 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
+    if args.drawer:
+        report = drawer_report()
+        for side, row in report.items():
+            verdict = "OK" if row["clearance"] >= MIN_CLEARANCE else "too close to a limit"
+            print(f"{side} hand, cabinet at {row['xy']}: smallest clearance along the pull "
+                  f"{row['clearance'] * 100:.1f} cm ({verdict}; needs {MIN_CLEARANCE * 100:.0f} cm)")
+        return report
     sides = SIDES if args.side == "both" else (args.side,)
     started = time.monotonic()
     records = run(sides, args.step, args.settle, args.workers or None)

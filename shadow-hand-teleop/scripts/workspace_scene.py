@@ -134,10 +134,41 @@ PROPS = {
     # Lies across the left hand's fingers, beside the plate. Further forward
     # is out of the arm's low reach; this spot overlaps the block's.
     "banana": {"type": "asset", "asset": "banana", "xy": (.36, .30), "clashes": ("block",)},
+    # HOL-50: a fixed cabinet with one sliding drawer (open_drawer / close_drawer).
+    # Type "articulated": no free joint; see ARTICULATED for its geometry and
+    # add_articulated() for the build. xy is the cabinet's centre, in front of
+    # the LEFT hand (the right half always holds the cup and tray). Measured
+    # with `check_reach.py --drawer`: a palm-down hook on the handle and the
+    # whole 12 cm pull stay 4.6 cm inside the clip box and reach cap (x .48 or
+    # .55 leave only 2.4 cm; the mirrored spot is the same for the right hand).
+    # It overlaps the big block's and banana's default spots, so expand_props
+    # refuses those together (footprint check).
+    "drawer": {"type": "articulated", "xy": (.52, .25)},
+}
+# Geometry of articulated props (metres, kilograms). The cabinet is a hollow
+# carcass open at the front (-x, toward the operator); the drawer slides out
+# along -x on joint "<name>_slide", 0 = closed, `travel` = fully open.
+ARTICULATED = {
+    "drawer": {
+        "cabinet": (.20, .24, .12),       # outer depth x width x height
+        "wall": .01,                      # carcass wall thickness
+        "box": (.17, .20, .075),          # drawer tray outer depth x width x height
+        "front": (.012, .216, .096),      # front panel: inside the carcass opening
+        "drawer_wall": .006,
+        "clearance": .004,                # drawer bottom above the carcass floor
+        "travel": .12,
+        "mass": .40,
+        "damping": 4.,                    # N s/m: stops it coasting once let go
+        "frictionloss": .4,               # N
+        # Horizontal bar across the front, standing proud so fingers hook behind it.
+        "handle": {"length": .12, "radius": .006, "proud": .03, "height": .055},
+        "rgba": {"cabinet": (.45, .33, .22, 1), "front": (.74, .58, .40, 1),
+                 "handle": (.62, .64, .67, 1)},
+    },
 }
 # --props shortcuts: "all" keeps meaning the primitive props; "real" is the
 # YCB placeholder set; "sam" the team's own SAM 3D objects.
-PROP_GROUPS = {"all": [n for n, s in PROPS.items() if s["type"] != "asset"],
+PROP_GROUPS = {"all": [n for n, s in PROPS.items() if s["type"] not in ("asset", "articulated")],
                "real": ["real_apple", "real_block", "real_plate", "real_big_block"],
                "sam": ["sam_apple", "banana"]}
 
@@ -155,6 +186,12 @@ def expand_props(names):
     clashes = [f"{a} and {b}" for i, a in enumerate(result) for b in result[i + 1:]
                if tuple(PROPS[a]["xy"]) == tuple(PROPS[b]["xy"])
                or b in PROPS[a].get("clashes", ()) or a in PROPS[b].get("clashes", ())]
+    # An articulated prop (the drawer cabinet) is big: refuse any prop whose
+    # footprint overlaps it (scenarios.overlaps also covers the cup and tray).
+    if any(is_articulated(name) for name in result):
+        import scenarios
+        clashes += [f"{a} and {b}" for a, b in scenarios.overlaps(result)
+                    if (is_articulated(a) or is_articulated(b)) and a in result and b in result]
     if clashes:
         raise ValueError(f"These props share a spot on the table: {', '.join(clashes)}")
     return result
@@ -167,6 +204,8 @@ PROP_FRICTION = [1, .005, .001]
 
 
 def prop_half_height(spec):
+    if spec["type"] == "articulated":
+        return ARTICULATED[_articulated_name(spec)]["cabinet"][2] / 2
     if spec["type"] == "asset":
         import object_assets
         return object_assets.half_height(spec["asset"])
@@ -175,6 +214,94 @@ def prop_half_height(spec):
     size = spec["size"]
     return {"box": lambda: size[2], "sphere": lambda: size[0], "cylinder": lambda: size[1],
             "capsule": lambda: size[0] + size[1]}[spec["type"]]()
+
+
+def _articulated_name(spec):
+    return next(name for name, other in PROPS.items() if other is spec)
+
+
+def is_articulated(name):
+    return PROPS.get(name, {}).get("type") == "articulated"
+
+
+def articulated_joint(name):
+    return f"{name}_slide"
+
+
+def handle_center(name, opening=0.):
+    """World centre of an articulated prop's handle bar with the drawer `opening` m out."""
+    geometry = ARTICULATED[name]
+    depth, _, height = geometry["cabinet"]
+    x, y = PROPS[name]["xy"]
+    handle = geometry["handle"]
+    return np.array([x - depth / 2 - handle["proud"] - opening, y, TABLE_TOP + handle["height"]])
+
+
+def add_articulated(scene, name):
+    """Fixed cabinet body `<name>_cabinet` plus the sliding drawer body `name`.
+
+    Drawer and cabinet never collide with each other (an exclude pair), so the
+    slide is clean; both collide with hands, arms and other objects.
+    """
+    geometry, spec = ARTICULATED[name], PROPS[name]
+    depth, width, height = geometry["cabinet"]
+    wall, rgba = geometry["wall"], geometry["rgba"]
+    box = mujoco.mjtGeom.mjGEOM_BOX
+    cabinet = scene.worldbody.add_body(name=f"{name}_cabinet", pos=[*spec["xy"], TABLE_TOP])
+    panels = {   # name: (centre in the cabinet frame, half sizes)
+        "floor": ([0, 0, wall / 2], [depth / 2, width / 2, wall / 2]),
+        "top": ([0, 0, height - wall / 2], [depth / 2, width / 2, wall / 2]),
+        "back": ([depth / 2 - wall / 2, 0, height / 2], [wall / 2, width / 2, height / 2]),
+        "left": ([0, width / 2 - wall / 2, height / 2], [depth / 2, wall / 2, height / 2]),
+        "right": ([0, -width / 2 + wall / 2, height / 2], [depth / 2, wall / 2, height / 2]),
+    }
+    for panel, (pos, size) in panels.items():
+        cabinet.add_geom(name=f"{name}_cabinet_{panel}", type=box, pos=pos, size=size,
+                         rgba=list(rgba["cabinet"]), friction=PROP_FRICTION)
+    # Drawer body origin: centre of the drawer tray when closed, its front
+    # panel flush with the cabinet front.
+    tray_depth, tray_width, tray_height = geometry["box"]
+    front_depth, front_width, front_height = geometry["front"]
+    thick = geometry["drawer_wall"]
+    bottom = wall + geometry["clearance"]
+    origin = [-depth / 2 + front_depth + tray_depth / 2, 0, bottom + tray_height / 2]
+    drawer = cabinet.add_body(name=name, pos=origin)
+    drawer.add_joint(name=articulated_joint(name), type=mujoco.mjtJoint.mjJNT_SLIDE, axis=[-1, 0, 0],
+                     range=[0, geometry["travel"]], limited=True, damping=geometry["damping"],
+                     frictionloss=geometry["frictionloss"], armature=.01,
+                     solref_limit=[.02, 1], solimp_limit=[.9, .95, .001, .5, 2])
+    hx, hy, hz = tray_depth / 2, tray_width / 2, tray_height / 2
+    parts = {
+        "bottom": ([0, 0, -hz + thick / 2], [hx, hy, thick / 2]),
+        "back": ([hx - thick / 2, 0, 0], [thick / 2, hy, hz]),
+        "side_left": ([0, hy - thick / 2, 0], [hx, thick / 2, hz]),
+        "side_right": ([0, -hy + thick / 2, 0], [hx, thick / 2, hz]),
+        "inner_front": ([-hx + thick / 2, 0, 0], [thick / 2, hy, hz]),
+    }
+    mass = geometry["mass"]
+    for part, (pos, size) in parts.items():
+        drawer.add_geom(name=f"{name}_{part}", type=box, pos=pos, size=size,
+                        rgba=list(rgba["front"]), mass=mass / 8, friction=PROP_FRICTION)
+    front_x = -hx - front_depth / 2
+    front_z = -hz + front_height / 2 - .002
+    drawer.add_geom(name=f"{name}_front", type=box, pos=[front_x, 0, front_z],
+                    size=[front_depth / 2, front_width / 2, front_height / 2],
+                    rgba=list(rgba["front"]), mass=mass * 3 / 8, friction=PROP_FRICTION)
+    handle = geometry["handle"]
+    bar_x = -hx - front_depth - handle["proud"]
+    bar_z = TABLE_TOP + handle["height"] - (TABLE_TOP + bottom + hz)  # handle height above the table
+    half = handle["length"] / 2
+    capsule = mujoco.mjtGeom.mjGEOM_CAPSULE
+    drawer.add_geom(name=f"{name}_handle", type=capsule, fromto=[bar_x, -half, bar_z, bar_x, half, bar_z],
+                    size=[handle["radius"], 0, 0], rgba=list(rgba["handle"]), mass=.01,
+                    friction=PROP_FRICTION, condim=CUP_CONDIM)
+    for i, y in enumerate((-half, half)):
+        drawer.add_geom(name=f"{name}_handle_post_{i}", type=capsule,
+                        fromto=[bar_x, y, bar_z, -hx - front_depth, y, bar_z], size=[handle["radius"], 0, 0],
+                        rgba=list(rgba["handle"]), mass=.005, friction=PROP_FRICTION, condim=CUP_CONDIM)
+    scene.add_exclude(bodyname1=f"{name}_cabinet", bodyname2=name)
+    # Grasp assist holds the hand to the drawer (its handle), like any held object.
+    add_assist_welds(scene, name)
 
 
 def prop_start(name):
@@ -200,6 +327,9 @@ def add_props(scene, names):
     expand_props(names)   # refuses props that share a spot
     for name in (n for n in PROPS if n in names):
         spec = PROPS[name]
+        if spec["type"] == "articulated":
+            add_articulated(scene, name)
+            continue
         # Scenario props (scenarios.py) may be turned about +Z ("yaw", degrees).
         half = np.deg2rad(spec.get("yaw", 0.)) / 2
         body = scene.worldbody.add_body(name=name, pos=prop_start(name),
@@ -314,6 +444,9 @@ def object_half_height(name):
 def prop_footprint(name):
     """("round", radius) or ("box", (half_x, half_y)): a target's top, for scoring."""
     spec = PROPS[name]
+    if spec["type"] == "articulated":   # the cabinet's outline
+        depth, width, _ = ARTICULATED[name]["cabinet"]
+        return "box", (depth / 2, width / 2)
     if spec["type"] == "asset":
         import object_assets
         return object_assets.footprint(spec["asset"])
