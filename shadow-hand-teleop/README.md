@@ -307,6 +307,7 @@ datasets under its own name (`scene/<prop>_pose`, `contacts/hand_<prop>`,
 | `set_the_table` | left | apple AND block on the plate at the end, in either order |
 | `<task>_real` | left | the same four tasks with real 3D models (`--props real`; see *Real 3D objects*) |
 | `sam_apple_to_plate`, `banana_to_plate` | left | the team's SAM 3D apple / banana onto the plate (`--props sam`) |
+| `open_drawer`, `close_drawer` | left | drawer at least 70% open / within 1 cm of closed, released, at rest (see *Drawer tasks*) |
 
 ```bash
 ./run_human_arms.command --task set_the_table
@@ -371,6 +372,49 @@ robot or anatomical model. The human variant now accepts full 180-degree
 orientation targets, with no ball-joint cone limit on its virtual wrist;
 this does not represent anatomical wrist bending or a physical robot's range.
 Older Panda/spherical variants retain their original limits.
+
+### Drawer tasks (HOL-50)
+
+A cabinet with one sliding drawer (`"drawer"` in `PROPS`, type
+`articulated`) sits on the left half of the table, in front of the **left
+hand**, with its handle facing you. `open_drawer` starts with it closed and
+succeeds when it is pulled at least 70% of its 12 cm travel open, let go and
+at rest; `close_drawer` starts fully open and succeeds when it is pushed to
+within 1 cm of closed, let go and at rest. H puts the drawer back to the
+task's start, and E refuses to start until it is there (within 5 mm).
+
+```bash
+.venv/bin/python scripts/scripted_drawer.py --task open_drawer      # scripted demo (--viewer to watch)
+.venv/bin/python scripts/scripted_drawer.py --task close_drawer
+./run_live_human_arms.command --auto-recenter --task open_drawer   # live; or pick it in Studio
+.venv/bin/python scripts/check_reach.py --drawer                   # reach margin along the pull
+```
+
+Both scripted demos label SUCCESS. Tips for live recording:
+
+- **Open:** use the left hand, palm down. Curl your fingers into a hook,
+  bring them over the handle bar from above, drop the fingertips behind it
+  and pull straight back toward you. You do not need your thumb; the drawer
+  needs well under 1 N. Lift your fingers out before opening the hand, or
+  they push the drawer back in.
+- **Close:** make a fist and push the drawer front (or the bar) straight in.
+- **Grasp assist** (`--grasp-assist`) can hold the hand to the handle, under
+  the usual rule: thumb and another finger on the **handle** with the grip
+  closed. A pure hook (no thumb) does not engage it, and pushing the front
+  never does. Assisted episodes are flagged as always.
+
+Labels: one extra phase, `actuate` (the drawer moving toward the goal while
+the hand touches it), added at the end of the phase list so older episodes
+keep their meaning. A grasp is thumb-and-finger opposition on the handle or a
+hook (two or more fingers on it); a push may go straight from reach to
+actuate. Events: `first_touch`, `actuate_start`, `drawer_open`,
+`drawer_closed`, `release`, `regrasp`. Failure reasons, in order:
+`never_touched`, `not_opened` / `not_closed`, `not_released`, `not_settled`,
+`too_short`. Episodes also record `scene/joint/drawer_slide_pos` and `_vel`,
+hand contacts with the handle alone (`contacts/hand_drawer_handle`), and the
+drawer spec (joint, range, start, goal, cabinet spot) in `metadata.scene`.
+Not in scope yet: doors, lids, several drawers, and randomizing the drawer's
+spot or physics (drawer tasks have no `randomize` block).
 
 ### Optional forearm input
 
