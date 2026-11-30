@@ -447,7 +447,14 @@ Not in scope yet: doors, lids, several drawers, and randomizing the drawer's
 spot or physics (drawer tasks have no `randomize` block). A hinged-lid box
 was tried for the right hand: wherever the cup and tray leave room, the lid's
 lip is at most 1 cm inside the arm's limits over its lift arc (3 cm needed),
-so it is not built.
+so it is not built. **Where to start if you pick it up:** put the box
+(16 × 16 × 8 cm) in front of the **left** hand, in place of the drawer (the
+two tasks never load together), centre about x 0.34–0.38, y 0.25. There a
+palm-down hand under the lip stays 3.5–8 cm inside the arm's limits from
+closed to 100°. Mount the hinge 1.5 cm below the lid rather than at its
+underside: that moves the balance point from 90° to about 80°, so the lid
+stays open once lifted past ~80° and the hand never has to reach past
+vertical.
 
 ### Optional forearm input
 
