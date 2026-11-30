@@ -5,6 +5,9 @@ moved and its target. Internally the code keeps the original cup-to-tray
 names: "cup" is the task's object and "tray" its target, so cup_to_tray
 episodes label exactly as before. A task with steps (set_the_table) is split
 into one stretch per step, each labeled as that single task; see label_steps.
+A task with an "articulation" (open_drawer, close_drawer) is labeled by
+label_articulated: reach, grasp, actuate (the joint moving toward the goal
+under the hand), release and retreat, scored on the final joint value.
 
 label_episode() is a pure function of the recorded arrays and metadata: no
 MuJoCo stepping, so it is fast, testable with synthetic data and re-runnable
@@ -28,13 +31,26 @@ from workspace_scene import (PLATE_MARGIN, PROPS, STACK_MARGIN, TASKS, TRAY_HALF
 
 
 LABELER_VERSION = "2"
-PHASES = ("idle", "reach", "grasp", "lift", "transport", "place", "release", "retreat", "recover")
-IDLE, REACH, GRASP, LIFT, TRANSPORT, PLACE, RELEASE, RETREAT, RECOVER = range(len(PHASES))
+# New phases go at the END so stored phase arrays keep their meaning.
+PHASES = ("idle", "reach", "grasp", "lift", "transport", "place", "release", "retreat", "recover",
+          "actuate")
+IDLE, REACH, GRASP, LIFT, TRANSPORT, PLACE, RELEASE, RETREAT, RECOVER, ACTUATE = range(len(PHASES))
 SIDES = ("left", "right")
 FAILURE_ORDER = ("never_touched", "never_lifted", "dropped_outside_tray", "tipped_over",
                  "not_in_tray", "not_released", "not_settled", "too_short")
 BOUNDARY_WINDOW = .2   # s; flicker search around a segment boundary
 MARGIN_WINDOW = .1     # s; margin averaging after a threshold boundary
+# Articulated tasks (drawer). Kept out of LabelConfig so pick-and-place labels
+# (whose saved config is asdict(LabelConfig)) stay byte-identical; they are
+# added to the saved config of articulated episodes only.
+ARTICULATED_FAILURE_ORDER = ("never_touched", "not_opened", "not_closed", "not_released",
+                             "not_settled", "too_short")
+ARTICULATION_CONFIG = {
+    "actuate_speed": .01,        # m/s joint speed toward the goal
+    "joint_settle_speed": .01,   # m/s |joint speed| in the final window
+    "hook_fingers": 2,           # non-thumb finger groups on the handle = a hook grasp
+    "hand_reach": .15,           # m from the wrist along the fingers: where the hand acts
+}
 
 
 @dataclass(frozen=True)
@@ -64,9 +80,27 @@ NEEDED = ("time/sim", "robot/wrist_pos", "input/fresh", "scene/cup_pose", "scene
           "contacts/cup_tray", "contacts/hand_hand")
 
 
+def articulation_of(metadata):
+    """The episode's articulation spec (metadata.scene, else TASKS), with "range"; or None."""
+    stored = ((metadata or {}).get("scene") or {}).get("articulation")
+    if stored:
+        return stored
+    spec = workspace_scene.task_articulation((metadata or {}).get("task"))
+    if spec is None:
+        return None
+    return {**spec, "range": list(workspace_scene.articulation_range(spec)),
+            "handle_offset": list(workspace_scene.handle_offset(spec["prop"]))}
+
+
 def needed(metadata):
     """Datasets label_episode reads for this episode's task (NEEDED for the cup)."""
     task = (metadata or {}).get("task")
+    articulation = articulation_of(metadata)
+    if articulation is not None:
+        prop, joint = articulation["prop"], articulation["joint"]
+        return ["time/sim", "robot/wrist_pos", "robot/wrist_quat", "input/fresh", f"scene/{prop}_pose",
+                f"contacts/hand_{prop}", f"contacts/arm_{prop}", f"contacts/hand_{prop}_handle",
+                f"scene/joint/{joint}_pos", f"scene/joint/{joint}_vel"]
     if len(task_steps(task)) > 1:
         keys = []
         for step in task_steps(task):
@@ -412,7 +446,7 @@ def segment_phases(sig, active, drops):
 
 
 CONTACT_CAUSES = {"touch": "touch", "tray_contact": "tray", "table_contact": "table",
-                  "opposition": "opposition", "drop_in": "touch"}
+                  "opposition": "opposition", "drop_in": "touch", "grip": "grip"}
 
 
 def boundary_quality(sig, active, index, cause):
@@ -420,11 +454,16 @@ def boundary_quality(sig, active, index, cause):
     cfg, t = sig.cfg, sig.t
     if cause is None:
         return 0, 1.
-    raw = {"touch": sig.touch_raw[:, active], "tray": sig.tray_raw, "table": sig.table_raw,
-           "opposition": sig.opposition_raw[:, active],
-           "lifted": sig.lifted_raw, "drop": ~sig.supported_raw & ~sig.touch_raw.any(axis=1),
-           "reach_speed": sig.toward > cfg.reach_speed,
-           "transport_speed": sig.h_speed > cfg.transport_speed}.get(CONTACT_CAUSES.get(cause, cause))
+    # Looked up lazily: articulated Signals have no tray/lift signals.
+    raw = {"touch": lambda: sig.touch_raw[:, active], "tray": lambda: sig.tray_raw,
+           "table": lambda: sig.table_raw, "opposition": lambda: sig.opposition_raw[:, active],
+           "lifted": lambda: sig.lifted_raw,
+           "drop": lambda: ~sig.supported_raw & ~sig.touch_raw.any(axis=1),
+           "reach_speed": lambda: sig.toward > cfg.reach_speed,
+           "transport_speed": lambda: sig.h_speed > cfg.transport_speed,
+           "grip": lambda: sig.grip_raw[:, active],
+           "actuate": lambda: sig.moving_raw}.get(CONTACT_CAUSES.get(cause, cause))
+    raw = raw() if raw is not None else None
     flickers = 0
     if raw is not None:
         near = np.flatnonzero(np.abs(t - t[index]) <= BOUNDARY_WINDOW + 1e-9)
@@ -438,6 +477,8 @@ def boundary_quality(sig, active, index, cause):
         margin = ratio_margin(sig.height[after], cfg.lift_height).mean()
     elif cause == "transport_speed":
         margin = ratio_margin(sig.h_speed[after], cfg.transport_speed).mean()
+    elif cause == "actuate":
+        margin = ratio_margin(sig.progress_speed[after], sig.actuate_speed).mean()
     elif cause == "drop":
         z = sig.cup[index:, 2]
         free = ~sig.supported_raw[index:]
@@ -591,6 +632,8 @@ def cup_to_tray_outcome(sig, active, drops, segments):
 
 def label_episode(arrays, metadata, cfg=LabelConfig()):
     """Phase labels, events and outcome for one episode (pure; no file I/O)."""
+    if articulation_of(metadata) is not None:
+        return label_articulated(arrays, metadata, cfg)
     if len(task_steps(metadata.get("task"))) > 1:
         return label_steps(arrays, metadata, cfg)
     sig = Signals(arrays, metadata, cfg)
@@ -714,6 +757,208 @@ def label_steps(arrays, metadata, cfg=LabelConfig()):
         "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "phase": phase, "phase_names": list(PHASES), "segments": segments,
         "events": events, "outcome": outcome,
+    }
+
+
+# -- articulated tasks (open_drawer / close_drawer) ---------------------------------------
+class ArticulatedSignals:
+    """Signals for an open/close task: hand contacts with the prop, and its joint."""
+    def __init__(self, arrays, metadata, cfg):
+        self.cfg = cfg
+        art = self.articulation = articulation_of(metadata)
+        prop, joint = art["prop"], art["joint"]
+        self.object, self.target = prop, None
+        t = self.t = np.asarray(arrays["time/sim"], dtype=float)
+        self.n = len(t)
+        d = lambda raw: debounce(raw, t, cfg.debounce)
+        hand = np.asarray(arrays[f"contacts/hand_{prop}"], dtype=bool)
+        arm = np.asarray(arrays[f"contacts/arm_{prop}"], dtype=bool)
+        handle = np.asarray(arrays.get(f"contacts/hand_{prop}_handle", hand), dtype=bool)
+        self.touch_raw = hand.any(axis=2) | arm
+        self.touch = np.column_stack([d(self.touch_raw[:, s]) for s in range(2)])
+        # A grasp: thumb + finger opposition on the handle, or a hook (two or
+        # more non-thumb finger groups on it); pulling a bar needs no thumb.
+        self.opposition_raw = handle[:, :, 0] & handle[:, :, 1:6].any(axis=2)
+        hook = handle[:, :, 1:5].sum(axis=2) >= ARTICULATION_CONFIG["hook_fingers"]
+        self.grip_raw = self.opposition_raw | hook
+        self.grip = np.column_stack([d(self.grip_raw[:, s]) for s in range(2)])
+        self.q = np.asarray(arrays[f"scene/joint/{joint}_pos"], dtype=float)
+        self.qd = np.asarray(arrays[f"scene/joint/{joint}_vel"], dtype=float)
+        self.low, self.high = (float(v) for v in art["range"])
+        self.opens = art["goal"] == "open"
+        self.progress_speed = self.qd if self.opens else -self.qd
+        self.actuate_speed = ARTICULATION_CONFIG["actuate_speed"]
+        self.moving_raw = self.progress_speed > self.actuate_speed
+        self.moving = d(self.moving_raw)
+        self.open_threshold = self.low + art.get("open_fraction", .7) * (self.high - self.low)
+        self.closed_tolerance = float(art.get("closed_tolerance", .01))
+        # Reach is judged from the hand (a point along the fingers) to the
+        # handle: a hook pose puts the wrist behind its home, so the wrist
+        # itself moves away from the drawer while the fingers approach it.
+        offset = art.get("handle_offset") or workspace_scene.handle_offset(prop)
+        self.cup = np.asarray(arrays[f"scene/{prop}_pose"], dtype=float)[:, :3] + offset
+        wrist = np.asarray(arrays["robot/wrist_pos"], dtype=float)
+        quat = np.asarray(arrays["robot/wrist_quat"], dtype=float)
+        w, x, y, z = (quat[..., k] for k in range(4))
+        # Third column of the wrist rotation (site +z points along the fingers).
+        along = np.stack([2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)], axis=-1)
+        self.wrist = wrist + ARTICULATION_CONFIG["hand_reach"] * along
+        self.fresh = np.asarray(arrays["input/fresh"], dtype=bool)
+        self.live = metadata.get("source") == "live"
+
+    window = Signals.window
+    fresh_fraction = Signals.fresh_fraction
+
+
+def articulated_phases(sig, active):
+    """Phase codes for an open/close task: idle, reach, grasp, actuate, release, retreat.
+
+    Actuate = the joint moving toward the goal while the active hand touches
+    the prop. Pushing needs no grasp, so reach (or idle) can go straight to
+    actuate. After a release, touching and moving it again re-enters actuate.
+    """
+    cfg, n, t, a = sig.cfg, sig.n, sig.t, active
+    phase = np.zeros(n, dtype=np.int8)
+    transitions = []
+    toward = np.zeros(n)
+    if n > 1:
+        velocity = np.gradient(sig.wrist[:, a], t, axis=0)
+        offset = sig.cup - sig.wrist[:, a]
+        direction = offset / np.maximum(np.linalg.norm(offset, axis=1, keepdims=True), 1e-9)
+        toward = np.sum(velocity * direction, axis=1)
+    sig.toward = toward
+    reaching = debounce(toward > cfg.reach_speed, t, cfg.debounce)
+    touch, grip, moving = sig.touch[:, a], sig.grip[:, a], sig.moving
+    grip_onsets = set(rising(grip).tolist())
+    state, release_index, release_distance = IDLE, None, None
+
+    def go(i, new, cause):
+        nonlocal state
+        if new != state:
+            transitions.append((i, new, cause))
+            state = new
+
+    for i in range(n):
+        distance = np.linalg.norm(sig.cup[i] - sig.wrist[i, a])
+        pushing = touch[i] and moving[i]
+        if state in (IDLE, REACH):
+            if pushing:
+                go(i, ACTUATE, "actuate")
+            elif grip[i]:
+                go(i, GRASP, "grip")
+            elif state == IDLE and touch[i]:
+                go(i, REACH, "touch")
+            elif state == IDLE and reaching[i]:
+                go(i, REACH, "reach_speed")
+        elif state == GRASP:
+            if pushing:
+                go(i, ACTUATE, "actuate")
+            elif not touch[i]:
+                go(i, REACH, "touch")
+        elif state == ACTUATE:
+            if not touch[i]:
+                go(i, RELEASE, "touch")
+        elif state in (RELEASE, RETREAT):
+            if pushing:
+                go(i, ACTUATE, "actuate")
+            elif i in grip_onsets:
+                go(i, GRASP, "grip")
+            elif state == RELEASE and distance - release_distance > cfg.retreat_distance:
+                go(i, RETREAT, "retreat_distance")
+            elif state == RELEASE and t[i] - t[release_index] >= cfg.retreat_time:
+                go(i, RETREAT, "retreat_time")
+        if transitions and transitions[-1][0] == i and state == RELEASE:
+            release_index, release_distance = i, distance
+        phase[i] = state
+    return phase, transitions
+
+
+def articulated_events(sig, transitions, active):
+    events = []
+
+    def add(index, kind, side=None, **extra):
+        events.append({"t": float(sig.t[index]), "sample": int(index), "kind": kind,
+                       "side": side, **extra})
+
+    any_touch = sig.touch.any(axis=1)
+    if any_touch.any():
+        index = int(np.argmax(any_touch))
+        add(index, "first_touch", SIDES[active if sig.touch[index, active] else 1 - active])
+    # Threshold crossings during the episode (not a state it starts in).
+    for kind, inside in ((f"{sig.object}_open", sig.q >= sig.open_threshold),
+                         (f"{sig.object}_closed", sig.q <= sig.closed_tolerance)):
+        for i in rising(inside):
+            if i > 0:
+                add(i, kind)
+    previous = IDLE
+    grasps = 0
+    for i, new, _ in transitions:
+        if new == ACTUATE:
+            add(i, "actuate_start", SIDES[active])
+        elif new == RELEASE:
+            add(i, "release", SIDES[active])
+        if (new == GRASP and grasps) or (new == ACTUATE and previous in (RELEASE, RETREAT)):
+            add(i, "regrasp", SIDES[active])
+        grasps += new == GRASP
+        previous = new
+    events.sort(key=lambda event: (event["sample"], event["kind"]))
+    return events
+
+
+def articulated_outcome(sig, active, events):
+    """open_drawer: opened, released, settled; close_drawer: closed, released, settled."""
+    cfg = sig.cfg
+    duration = float(sig.t[-1] - sig.t[0]) if sig.n else 0.
+    window = np.flatnonzero(sig.t >= sig.t[-1] - cfg.settle_window - 1e-9)
+    q, speed = sig.q[window], np.abs(sig.qd[window])
+    settle_speed = ARTICULATION_CONFIG["joint_settle_speed"]
+    if sig.opens:
+        goal_key, goal_ok = "opened", bool(len(window) and q.min() >= sig.open_threshold)
+        goal_margin = float(ratio_margin(q.min(), sig.open_threshold)) if len(window) else 0.
+    else:
+        goal_key, goal_ok = "closed", bool(len(window) and q.max() <= sig.closed_tolerance)
+        goal_margin = float(ratio_margin(q.max(), sig.closed_tolerance)) if len(window) else 0.
+    criteria = {goal_key: goal_ok,
+                "released": bool(len(window) and not sig.touch[window].any()),
+                "settled": bool(len(window) and speed.max() < settle_speed)}
+    margins = {goal_key: goal_margin, "released": 1.,
+               "settled": float(ratio_margin(speed.max(), settle_speed)) if len(window) else 0.}
+    long_enough = duration >= max(cfg.min_duration, cfg.settle_window)
+    success = all(criteria.values()) and long_enough
+    reason = None
+    if not success:
+        failing = {"never_touched": not sig.touch.any(), "not_opened": not criteria.get("opened", True),
+                   "not_closed": not criteria.get("closed", True), "not_released": not criteria["released"],
+                   "not_settled": not criteria["settled"], "too_short": not long_enough}
+        reason = next(name for name in ARTICULATED_FAILURE_ORDER if failing[name])
+    fresh = sig.fresh_fraction(window, active)
+    both = sig.grip.all(axis=1)
+    return {
+        "outcome": "success" if success else "failure", "success": success, "failure_reason": reason,
+        "criteria": criteria, "margins": margins,
+        "confidence": float(np.clip(min(margins.values()) * fresh, 0, 1)),
+        "settle_fresh_frac": float(fresh), "duration_s": duration,
+        "active_side": SIDES[active], "bimanual": bool(both.any()),
+        "regrasp_count": sum(1 for event in events if event["kind"] == "regrasp"),
+        "placement": None, "final_joint": float(sig.q[-1]) if sig.n else None,
+    }
+
+
+def label_articulated(arrays, metadata, cfg=LabelConfig()):
+    """Phase labels, events and outcome for an articulated task (open/close drawer)."""
+    sig = ArticulatedSignals(arrays, metadata, cfg)
+    if sig.n < 2:
+        raise ValueError("Episode needs at least two samples to label")
+    contact_time = sig.touch.sum(axis=0)
+    active = 0 if contact_time[0] > contact_time[1] else 1  # ties -> right
+    phase, transitions = articulated_phases(sig, active)
+    segments = build_segments(sig, phase, transitions, active)
+    events = articulated_events(sig, transitions, active)
+    return {
+        "labeler_version": LABELER_VERSION, "config": {**asdict(cfg), **ARTICULATION_CONFIG},
+        "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "phase": phase, "phase_names": list(PHASES), "segments": segments,
+        "events": events, "outcome": articulated_outcome(sig, active, events),
     }
 
 

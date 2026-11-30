@@ -1,6 +1,9 @@
-"""HOL-50 drawer: model, placement and reach (headless)."""
+"""HOL-50 drawer: model, placement, reach, tasks, recorder and labels (headless)."""
 import contextlib
 import io
+import json
+from pathlib import Path
+import tempfile
 import unittest
 
 import numpy as np
@@ -10,9 +13,9 @@ from check_reach import MIN_CLEARANCE, drawer_clearance, drawer_path
 from view_dual_arms import advance_physics, setup
 
 
-def build(props=("drawer",)):
+def build(props=("drawer",), task=None):
     with contextlib.redirect_stdout(io.StringIO()):
-        return setup("human", workspace=True, props=list(props))
+        return setup("human", workspace=True, props=list(props), task=task)
 
 
 class DrawerModelTests(unittest.TestCase):
@@ -93,6 +96,193 @@ class DrawerLayoutTests(unittest.TestCase):
         for task in ws.TASKS:
             if "articulation" not in ws.TASKS[task]:
                 self.assertNotIn("drawer", ws.task_props(task), task)
+
+
+
+class DrawerTaskTests(unittest.TestCase):
+    def test_task_helpers(self):
+        for task in ("open_drawer", "close_drawer"):
+            self.assertEqual(ws.task_objects(task), ["drawer"])
+            self.assertEqual(ws.task_props(task), ["drawer"])
+            self.assertEqual(ws.task_held_objects(task), ["drawer"])
+            self.assertEqual(ws.TASKS[task]["hand"], "left")
+        self.assertEqual(ws.task_articulation("open_drawer")["start"], 0.)
+        self.assertEqual(ws.task_articulation("close_drawer")["start"], .12)
+        self.assertIsNone(ws.task_articulation("cup_to_tray"))
+        self.assertEqual(ws.task_objects("cup_to_tray"), ["cup", "tray"])
+
+    def test_setup_starts_and_resets_at_the_task_start(self):
+        for task, start in (("open_drawer", 0.), ("close_drawer", .12)):
+            model, data, controller, _ = build(task=task)
+            q = int(model.joint("drawer_slide").qposadr[0])
+            self.assertAlmostEqual(data.qpos[q], start)
+            # The drawer is really out by `start` (qpos0 stays 0 = closed).
+            self.assertEqual(model.qpos0[q], 0.)
+            np.testing.assert_allclose(data.geom("drawer_handle").xpos, ws.handle_center("drawer", start),
+                                       atol=1e-9)
+            data.qpos[q] = .05
+            controller.reset(data)                       # what H does
+            self.assertAlmostEqual(data.qpos[q], start)
+            np.testing.assert_allclose(data.geom("drawer_handle").xpos, ws.handle_center("drawer", start),
+                                       atol=1e-9)
+        # Building for another task leaves qpos0 alone.
+        model, data, _, _ = build(task="cup_to_tray")
+        self.assertAlmostEqual(data.qpos[int(model.joint("drawer_slide").qposadr[0])], 0.)
+
+
+class DrawerRecorderTests(unittest.TestCase):
+    def test_articulated_episode_datasets_metadata_and_start_gate(self):
+        import h5py
+        from episode_recorder import EpisodeRecorder
+        from test_episode_recorder import run
+        model, data, controller, hands = build(task="close_drawer")
+        q = int(model.joint("drawer_slide").qposadr[0])
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            recorder = EpisodeRecorder(model, controller, hands, record_dir=Path(tmp), task="close_drawer",
+                                       source="scripted_demo", props=["drawer"], video=False, auto_label=True)
+            self.assertIsNone(recorder.task_ready(data))
+            for value, ready in ((.124, True), (.114, False), (.05, False)):
+                data.qpos[q] = value
+                self.assertEqual(recorder.task_ready(data) is None, ready, value)
+            controller.reset(data)
+            self.assertIsNone(recorder.task_ready(data))
+            recorder.start(data)
+            run(recorder, model, data, controller, 1.2)
+            directory = recorder.stop(data, "user_stop")
+            with h5py.File(Path(directory) / "episode.h5") as file:
+                position = file["scene/joint/drawer_slide_pos"][...]
+                self.assertEqual(file["scene/joint/drawer_slide_vel"].shape, position.shape)
+                self.assertEqual(file["contacts/hand_drawer"].shape[1:], (2, 7))
+                self.assertEqual(file["contacts/hand_drawer_handle"].shape[1:], (2, 7))
+                self.assertEqual(file["scene/drawer_pose"].shape[1:], (7,))
+                metadata = json.loads(file.attrs["metadata"])
+            np.testing.assert_allclose(position, .12, atol=.002)
+            stored = metadata["scene"]["articulation"]
+            self.assertEqual({k: v for k, v in stored.items() if k != "handle_offset"},
+                             {**ws.TASKS["close_drawer"]["articulation"], "range": [0., .12]})
+            np.testing.assert_allclose(stored["handle_offset"], ws.handle_offset("drawer"), atol=1e-6)
+            labels = metadata["labels"]
+            self.assertEqual(labels["outcome"]["failure_reason"], "never_touched")
+
+
+# -- labeler, synthetic arrays ---------------------------------------------------------
+DT = .01
+
+
+def episode(goal="open", seconds=5., touch=(1.5, 3.6), move=(2.0, 3.2), q_from=0., q_to=.12,
+            groups=(1, 2, 3), handle=True, flicker=False, side=0):
+    """Synthetic articulated episode: the `side` hand reaches, touches the drawer
+    over `touch` (finger `groups`, on the handle if `handle`), moves the joint
+    from q_from to q_to over `move`, lets go and backs away."""
+    from episode_recorder import CONTACT_GROUPS
+    t = np.arange(0, seconds, DT)
+    n = len(t)
+    q = np.interp(t, move, (q_from, q_to))
+    qd = np.gradient(q, t)
+    qd[np.abs(qd) < 1e-9] = 0
+    handle_xyz = np.array([.30, .25, .655])
+    drawer = np.tile(np.r_[handle_xyz + [.13, 0, 0], 1, 0, 0, 0], (n, 1))
+    drawer[:, 0] -= q
+    wrist = np.zeros((n, 2, 3))
+    wrist[:, 1] = [.20, -.25, .75]
+    approach = np.clip((t - 1.0) / .5, 0, 1)[:, None]
+    hook = handle_xyz + [-.17, .01, .02]
+    wrist[:, side] = (1 - approach) * np.array([.20, .25, .75]) + approach * hook
+    wrist[:, side, 0] -= q - q_from
+    away = np.clip((t - touch[1]) / .4, 0, 1)
+    wrist[:, side, 0] -= .1 * away
+    wrist[:, side, 2] += .05 * away
+    contact = np.zeros((n, 2, len(CONTACT_GROUPS)), bool)
+    on = (t >= touch[0]) & (t < touch[1])
+    if flicker:   # 30 ms dropouts, shorter than the 0.1 s debounce
+        on &= ~((t > touch[0] + .1) & ((np.round(t / DT) % 6) < 3))
+    for g in groups:
+        contact[on, side, g] = True
+    # Palm down from home: wrist site +z (along the fingers) is world +x.
+    quat = np.zeros((n, 2, 4))
+    import mujoco
+    mujoco.mju_mat2Quat(quat[0, 0], np.array([[0, 0, 1], [1, 0, 0], [0, 1, 0.]]).ravel())
+    quat[:] = quat[0, 0]
+    arrays = {"time/sim": t, "robot/wrist_pos": wrist, "robot/wrist_quat": quat,
+              "input/fresh": np.zeros((n, 2), bool),
+              "scene/drawer_pose": drawer, "contacts/hand_drawer": contact,
+              "contacts/arm_drawer": np.zeros((n, 2), bool),
+              "contacts/hand_drawer_handle": contact if handle else np.zeros_like(contact),
+              "scene/joint/drawer_slide_pos": q, "scene/joint/drawer_slide_vel": qd}
+    task = "open_drawer" if goal == "open" else "close_drawer"
+    metadata = {"task": task, "source": "scripted_demo",
+                "scene": {"articulation": {**ws.TASKS[task]["articulation"], "range": [0., .12]}}}
+    return arrays, metadata
+
+
+def phases(labels):
+    out = []
+    for segment in labels["segments"]:
+        if not out or out[-1] != segment["phase"]:
+            out.append(segment["phase"])
+    return out
+
+
+class DrawerLabelTests(unittest.TestCase):
+    def label(self, *args, **kwargs):
+        from episode_labels import label_episode
+        return label_episode(*episode(*args, **kwargs))
+
+    def test_open_success(self):
+        labels = self.label()
+        outcome = labels["outcome"]
+        self.assertTrue(outcome["success"], outcome)
+        self.assertEqual(outcome["active_side"], "left")
+        self.assertEqual(phases(labels), ["idle", "reach", "grasp", "actuate", "release", "retreat"])
+        kinds = [event["kind"] for event in labels["events"]]
+        for kind in ("first_touch", "actuate_start", "drawer_open", "release"):
+            self.assertIn(kind, kinds)
+        self.assertNotIn("drawer_closed", kinds)
+        self.assertNotIn("regrasp", kinds)
+        self.assertEqual(set(outcome["criteria"]), {"opened", "released", "settled"})
+        self.assertGreater(outcome["confidence"], 0)
+        self.assertEqual(labels["config"]["actuate_speed"], .01)
+
+    def test_opened_but_still_holding(self):
+        outcome = self.label(touch=(1.5, 5.0))["outcome"]
+        self.assertEqual(outcome["failure_reason"], "not_released")
+
+    def test_pulled_halfway(self):
+        outcome = self.label(q_to=.06)["outcome"]
+        self.assertEqual(outcome["failure_reason"], "not_opened")
+
+    def test_close_success_by_pushing_the_front(self):
+        labels = self.label(goal="closed", q_from=.12, q_to=0., groups=(5,), handle=False)
+        self.assertTrue(labels["outcome"]["success"], labels["outcome"])
+        self.assertEqual(phases(labels), ["idle", "reach", "actuate", "release", "retreat"])
+        kinds = [event["kind"] for event in labels["events"]]
+        self.assertIn("drawer_closed", kinds)
+        self.assertEqual(set(labels["outcome"]["criteria"]), {"closed", "released", "settled"})
+
+    def test_close_not_far_enough(self):
+        outcome = self.label(goal="closed", q_from=.12, q_to=.03, groups=(5,), handle=False)["outcome"]
+        self.assertEqual(outcome["failure_reason"], "not_closed")
+
+    def test_never_touched(self):
+        outcome = self.label(groups=(), q_to=0.)["outcome"]
+        self.assertEqual(outcome["failure_reason"], "never_touched")
+
+    def test_flickering_handle_contact_adds_no_segments(self):
+        clean, flicker = self.label(), self.label(flicker=True)
+        self.assertEqual([s["phase"] for s in flicker["segments"]], [s["phase"] for s in clean["segments"]])
+        self.assertTrue(flicker["outcome"]["success"])
+
+    def test_actuate_is_appended_to_phases(self):
+        from episode_labels import PHASES
+        self.assertEqual(PHASES[:9], ("idle", "reach", "grasp", "lift", "transport", "place", "release",
+                                      "retreat", "recover"))
+        self.assertEqual(PHASES[9], "actuate")
+
+    def test_old_metadata_without_articulation_falls_back_to_tasks(self):
+        from episode_labels import label_episode
+        arrays, metadata = episode()
+        del metadata["scene"]
+        self.assertTrue(label_episode(arrays, metadata)["outcome"]["success"])
 
 
 if __name__ == "__main__":

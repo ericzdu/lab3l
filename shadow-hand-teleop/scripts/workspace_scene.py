@@ -237,6 +237,21 @@ def handle_center(name, opening=0.):
     return np.array([x - depth / 2 - handle["proud"] - opening, y, TABLE_TOP + handle["height"]])
 
 
+def drawer_origin(name):
+    """World position of the drawer body (its tray's centre) when closed."""
+    geometry = ARTICULATED[name]
+    depth, wall = geometry["cabinet"][0], geometry["wall"]
+    tray_depth, _, tray_height = geometry["box"]
+    x, y = PROPS[name]["xy"]
+    return np.array([x - depth / 2 + geometry["front"][0] + tray_depth / 2, y,
+                     TABLE_TOP + wall + geometry["clearance"] + tray_height / 2])
+
+
+def handle_offset(name):
+    """Handle-bar centre minus the drawer body's position (the same at any opening)."""
+    return handle_center(name) - drawer_origin(name)
+
+
 def add_articulated(scene, name):
     """Fixed cabinet body `<name>_cabinet` plus the sliding drawer body `name`.
 
@@ -384,6 +399,14 @@ TASKS = {
     # The team's SAM 3D objects onto the (YCB) plate.
     "sam_apple_to_plate": {"object": "sam_apple", "target": "real_plate", "upright": False},
     "banana_to_plate":    {"object": "banana", "target": "real_plate", "upright": False},
+    # HOL-50 open/close tasks on an articulated prop (no object to carry, no
+    # target): "articulation" names the prop, its joint, the joint value the
+    # episode starts from (setup(task=...) and H reset to it) and the goal.
+    # Scored by episode_labels.articulated_outcome. Not randomized.
+    "open_drawer":  {"articulation": {"prop": "drawer", "joint": "drawer_slide", "start": 0.0,
+                                      "goal": "open", "open_fraction": 0.7}, "hand": "left"},
+    "close_drawer": {"articulation": {"prop": "drawer", "joint": "drawer_slide", "start": 0.12,
+                                      "goal": "closed", "closed_tolerance": 0.01}, "hand": "left"},
 }
 # An object counts as on the plate when its centre is this far inside the rim,
 # and on a block when its centre is this far inside the block's top face.
@@ -404,12 +427,45 @@ def task_steps(task):
     return list(TASKS.get(task, {}).get("steps", [task]))
 
 
+def task_articulation(task):
+    """The task's articulation spec (see TASKS open_drawer), or None for pick-and-place."""
+    return (TASKS.get(task) or {}).get("articulation")
+
+
+def task_object(spec):
+    """What a single-step task's hand acts on: its object, or its articulated prop."""
+    return spec.get("object") or (spec.get("articulation") or {}).get("prop")
+
+
+def articulation_range(articulation):
+    """(low, high) joint range of an articulation spec's prop."""
+    return 0., ARTICULATED[articulation["prop"]]["travel"]
+
+
+def task_joint_starts(model, task):
+    """{qpos address: value} that put the task's articulated joint at its start.
+
+    HumanArmController.reset applies these after mj_resetData (setup(task=...)
+    stores them), so a model starts, and every H/reset returns, there. The
+    model's qpos0 stays 0: MuJoCo places a slide joint's body at
+    (qpos - qpos0) along its axis, so 0 is always "closed". Empty for tasks
+    without an articulation.
+    """
+    articulation = task_articulation(task)
+    if articulation is None:
+        return {}
+    low, high = articulation_range(articulation)
+    if not low <= articulation["start"] <= high:
+        raise ValueError(f"{task}: start {articulation['start']} is outside {articulation['joint']}'s range")
+    return {int(model.joint(articulation["joint"]).qposadr[0]): float(articulation["start"])}
+
+
 def task_objects(task):
     """Objects and targets a task involves, in order, without duplicates."""
     names = []
     for step in task_steps(task):
         spec = TASKS.get(step, {})
-        for name in (spec.get("object"), spec.get("target")):
+        for name in (task_object(spec), spec.get("target")):
             if name and name not in names:
                 names.append(name)
     return names
@@ -431,7 +487,7 @@ def task_held_objects(task):
         return ["cup"]
     names = []
     for step in task_steps(task):
-        name = TASKS[step]["object"]
+        name = task_object(TASKS[step])
         if name not in names:
             names.append(name)
     return names
