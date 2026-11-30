@@ -24,9 +24,21 @@ def episode_model(metadata):
     if scene.get("wrist_mode") != "human":
         raise ValueError(f"Unsupported episode wrist mode: {scene.get('wrist_mode')!r}")
     from human_arms import build_human_model
+    import workspace_scene
     scene_config = recorded_scene_config(scene)
-    model = build_human_model(workspace=bool(scene.get("workspace")), props=scene.get("props") or (),
-                              scene_config=scene_config)
+    # An articulated prop (the drawer cabinet) goes where it was recorded.
+    articulation = scene.get("articulation") or {}
+    prop = articulation.get("prop")
+    saved = None
+    if articulation.get("xy") and prop in workspace_scene.PROPS:
+        saved = workspace_scene.PROPS[prop]["xy"]
+        workspace_scene.PROPS[prop]["xy"] = tuple(articulation["xy"])
+    try:
+        model = build_human_model(workspace=bool(scene.get("workspace")), props=scene.get("props") or (),
+                                  scene_config=scene_config)
+    finally:
+        if saved is not None:
+            workspace_scene.PROPS[prop]["xy"] = saved
     recorded = metadata.get("model", {})
     for kind, count, name in (("joint_names", model.njnt, model.joint),
                               ("actuator_names", model.nu, model.actuator)):

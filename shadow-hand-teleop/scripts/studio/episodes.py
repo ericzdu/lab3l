@@ -12,7 +12,8 @@ import re
 
 CAMERAS = ("overview", "operator")
 FOLDER_PATTERN = re.compile(r"^\d{8}-\d{6}_[A-Za-z0-9_-]+_(\d{4,})$")
-# Projector wording for each labeler failure_reason (episode_labels.FAILURE_ORDER).
+# Projector wording for each labeler failure_reason (episode_labels.FAILURE_ORDER
+# and ARTICULATED_FAILURE_ORDER).
 FRIENDLY_REASONS = {
     "never_touched": "never touched the cup",
     "never_lifted": "never lifted",
@@ -22,15 +23,21 @@ FRIENDLY_REASONS = {
     "not_released": "never let go",
     "not_settled": "cup still moving",
     "too_short": "too short",
+    "not_opened": "drawer not open far enough",
+    "not_closed": "drawer not fully closed",
 }
+# Open/close tasks (open_drawer): the same reasons about the drawer, not a cup.
+ARTICULATED_REASONS = {"never_touched": "never touched the drawer", "not_settled": "drawer still moving"}
 PLACEMENT = {"placed": "placed", "dropped_in": "dropped in"}
 # Phases whose duration the one-line strip shows; the rest are named only.
-TIMED_PHASES = ("reach", "grasp", "transport", "place")
+TIMED_PHASES = ("reach", "grasp", "transport", "place", "actuate")
 
 
-def friendly_reason(reason):
+def friendly_reason(reason, articulated=False):
     if reason is None:
         return None
+    if articulated and reason in ARTICULATED_REASONS:
+        return ARTICULATED_REASONS[reason]
     return FRIENDLY_REASONS.get(reason, str(reason).replace("_", " "))
 
 
@@ -68,7 +75,8 @@ def summary(path, metadata):
         "duration_s": round(float(metadata.get("duration_sim_s") or 0), 1),
         "outcome": "success" if success is True else "fail" if success is False else "unlabeled",
         "failure_reason": outcome.get("failure_reason"),
-        "friendly_reason": friendly_reason(outcome.get("failure_reason")),
+        "friendly_reason": friendly_reason(outcome.get("failure_reason"),
+                                           bool((metadata.get("scene") or {}).get("articulation"))),
         "confidence": outcome.get("confidence"),
         "placement": PLACEMENT.get(outcome.get("placement")),
         "grasp_assist": bool(metadata.get("grasp_assist")),

@@ -174,8 +174,9 @@ class DrawerRecorderTests(unittest.TestCase):
                 metadata = json.loads(file.attrs["metadata"])
             np.testing.assert_allclose(position, .12, atol=.002)
             stored = metadata["scene"]["articulation"]
-            self.assertEqual({k: v for k, v in stored.items() if k != "handle_offset"},
+            self.assertEqual({k: v for k, v in stored.items() if k not in ("handle_offset", "xy")},
                              {**ws.TASKS["close_drawer"]["articulation"], "range": [0., .12]})
+            self.assertEqual(stored["xy"], list(ws.PROPS["drawer"]["xy"]))
             np.testing.assert_allclose(stored["handle_offset"], ws.handle_offset("drawer"), atol=1e-6)
             labels = metadata["labels"]
             self.assertEqual(labels["outcome"]["failure_reason"], "never_touched")
@@ -333,6 +334,70 @@ class ScriptedDrawerTests(unittest.TestCase):
         self.assertTrue(labels["outcome"]["success"], labels["outcome"])
         self.assertTrue(is_subsequence(["reach", "actuate", "release", "retreat"], phases(labels)),
                         phases(labels))
+
+
+
+class DrawerStudioReplayTests(unittest.TestCase):
+    def test_studio_offers_the_drawer_tasks(self):
+        from studio.session import tasks
+        self.assertIn("open_drawer", tasks())
+        self.assertIn("close_drawer", tasks())
+
+    def test_friendly_reasons_and_phase_strip(self):
+        from studio.episodes import friendly_reason, phase_strip
+        self.assertEqual(friendly_reason("not_opened", True), "drawer not open far enough")
+        self.assertEqual(friendly_reason("not_closed", True), "drawer not fully closed")
+        self.assertEqual(friendly_reason("never_touched", True), "never touched the drawer")
+        self.assertEqual(friendly_reason("never_touched"), "never touched the cup")   # unchanged
+        strip = phase_strip([{"phase": p, "start_t": a, "end_t": b} for p, a, b in
+                             (("idle", 0, 1), ("reach", 1, 2), ("grasp", 2, 2.5), ("actuate", 2.5, 5),
+                              ("release", 5, 5.2), ("retreat", 5.2, 6))])
+        self.assertEqual(strip, "reach 1.0 s · grasp 0.5 s · actuate 2.5 s · release · retreat")
+        timeline = (Path(__file__).parent / "studio" / "static" / "timeline.js").read_text()
+        self.assertIn("actuate:", timeline)
+
+    def test_reset_step_follows_the_drawer(self):
+        from arm_control import SIDES, WristMapper
+        from episode_recorder import EpisodeRecorder
+        from view_dual_arms import control_status
+        model, data, controller, hands = build(task="open_drawer")
+        q = int(model.joint("drawer_slide").qposadr[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            recorder = EpisodeRecorder(model, controller, hands, record_dir=Path(tmp), task="open_drawer",
+                                       props=["drawer"], video=False)
+            status = lambda: control_status(data, {s: False for s in SIDES}, WristMapper(), controller,
+                                            recorder=recorder, workspace=True)["cup_at_start"]
+            self.assertTrue(status())
+            data.qpos[q] = .05
+            self.assertFalse(status())
+            controller.reset(data)
+            self.assertTrue(status())
+
+    def test_replay_rebuilds_the_drawer_from_metadata(self):
+        import subprocess
+        import sys
+        from replay_demo import episode_model
+        from scripted_drawer import run
+        with tempfile.TemporaryDirectory() as folder:
+            with contextlib.redirect_stdout(io.StringIO()):
+                directory, labels, _ = run("open_drawer", folder, video=False)
+            path = Path(directory) / "episode.h5"
+            result = subprocess.run([sys.executable, str(Path(__file__).with_name("replay_demo.py")), str(path),
+                                     "--headless"], capture_output=True, text=True, timeout=300)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Replay finished", result.stdout)
+            self.assertIn("actuate", result.stdout)
+            metadata = json.loads((Path(directory) / "episode.json").read_text())
+        self.assertEqual(metadata["scene"]["articulation"]["xy"], list(ws.PROPS["drawer"]["xy"]))
+        # Moved in the code since recording: replay still puts it where it was recorded.
+        recorded = tuple(ws.PROPS["drawer"]["xy"])
+        ws.PROPS["drawer"]["xy"] = (recorded[0] + .05, recorded[1])
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                model = episode_model(metadata)
+        finally:
+            ws.PROPS["drawer"]["xy"] = recorded
+        np.testing.assert_allclose(model.body("drawer_cabinet").pos[:2], recorded)
 
 
 if __name__ == "__main__":

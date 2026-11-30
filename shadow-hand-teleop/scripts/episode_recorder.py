@@ -336,6 +336,7 @@ class EpisodeRecorder:
         if articulation and articulation["prop"] in self.props:
             # Stored so the labeler and replay never depend on current constants.
             info["articulation"] = {**articulation, "range": list(articulation_range(articulation)),
+                                    "xy": list(PROPS[articulation["prop"]]["xy"]),
                                     "handle_offset": [round(float(v), 6) for v in handle_offset(articulation["prop"])]}
         assets = {name: object_assets.summary(PROPS[name]["asset"]) for name in self.props
                   if PROPS[name]["type"] == "asset"}

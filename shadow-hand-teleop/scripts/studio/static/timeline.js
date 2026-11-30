@@ -4,6 +4,7 @@
 export const PHASE_COLORS = {
   idle: "#3a414d", reach: "#6aa9ff", grasp: "#f2c14e", lift: "#f28f3b", transport: "#b48cf2",
   place: "#4fd1c5", release: "#7bd88f", retreat: "#8e99ab", recover: "#e5484d",
+  actuate: "#ff7ab6",
 };
 
 export function simTimeAt(frameTime, fps, currentTime) {
