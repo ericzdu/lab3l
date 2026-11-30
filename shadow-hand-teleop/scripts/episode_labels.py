@@ -25,7 +25,8 @@ from pathlib import Path
 import numpy as np
 
 import workspace_scene
-from workspace_scene import (PLATE_MARGIN, PROPS, STACK_MARGIN, TASKS, TRAY_HALF_EXTENTS,
+from workspace_scene import (DRAWER_MARGIN, DRAWER_REST_TOLERANCE, PLATE_MARGIN, PROPS, STACK_MARGIN,
+                             TASKS, TRAY_HALF_EXTENTS,
                              TRAY_RIM_THICKNESS, object_half_height, prop_footprint, task_spec,
                              task_steps)
 
@@ -45,6 +46,9 @@ MARGIN_WINDOW = .1     # s; margin averaging after a threshold boundary
 # added to the saved config of articulated episodes only.
 ARTICULATED_FAILURE_ORDER = ("never_touched", "not_opened", "not_closed", "not_released",
                              "not_settled", "too_short")
+# Ordered compound tasks (block_in_drawer: open, put the block in, close).
+COMPOUND_FAILURE_ORDER = ("never_touched", "drawer_not_opened", "block_not_in_drawer", "drawer_not_closed",
+                          "block_fell_out", "not_released", "not_settled", "too_short")
 ARTICULATION_CONFIG = {
     "actuate_speed": .01,        # m/s joint speed toward the goal
     "joint_settle_speed": .01,   # m/s |joint speed| in the final window
@@ -81,10 +85,12 @@ NEEDED = ("time/sim", "robot/wrist_pos", "input/fresh", "scene/cup_pose", "scene
 
 
 def articulation_of(metadata):
-    """The episode's articulation spec (metadata.scene, else TASKS), with "range"; or None."""
+    """The episode's open/close articulation spec (metadata.scene, else TASKS), with "range"; or None."""
     stored = ((metadata or {}).get("scene") or {}).get("articulation")
-    if stored:
+    if stored and "goal" in stored:
         return stored
+    if stored:   # a scene joint only (block_to_drawer's drawer): not an open/close task
+        return None
     spec = workspace_scene.task_articulation((metadata or {}).get("task"))
     if spec is None:
         return None
@@ -95,17 +101,17 @@ def articulation_of(metadata):
 def needed(metadata):
     """Datasets label_episode reads for this episode's task (NEEDED for the cup)."""
     task = (metadata or {}).get("task")
+    if len(task_steps(task)) > 1:
+        keys = []
+        for step in task_steps(task):
+            keys += [key for key in needed(step_metadata(metadata, step)) if key not in keys]
+        return keys
     articulation = articulation_of(metadata)
     if articulation is not None:
         prop, joint = articulation["prop"], articulation["joint"]
         return ["time/sim", "robot/wrist_pos", "robot/wrist_quat", "input/fresh", f"scene/{prop}_pose",
                 f"contacts/hand_{prop}", f"contacts/arm_{prop}", f"contacts/hand_{prop}_handle",
                 f"scene/joint/{joint}_pos", f"scene/joint/{joint}_vel"]
-    if len(task_steps(task)) > 1:
-        keys = []
-        for step in task_steps(task):
-            keys += [key for key in needed({**metadata, "task": step}) if key not in keys]
-        return keys
     spec = task_spec(task)
     obj, target = spec["object"], spec["target"]
     keys = [key.replace("cup", obj).replace("tray", target) if key.startswith(("scene/", "contacts/"))
@@ -113,6 +119,29 @@ def needed(metadata):
     if target in PROPS:
         keys.append(f"scene/{target}_pose")   # a free target (plate) can move
     return keys
+
+
+def step_metadata(metadata, step):
+    """Metadata for labeling one step of a task with steps as that single task.
+
+    A compound task's scene stores the articulation of its first articulated
+    step (block_in_drawer: open_drawer's). Each step gets its own: an
+    open/close step its TASKS spec over the stored range, xy and handle
+    offset; a pick-and-place step none (it is scored as pick-and-place).
+    Unchanged for tasks whose scene has no articulation (set_the_table).
+    """
+    metadata = {**(metadata or {}), "task": step}
+    scene = dict(metadata.get("scene") or {})
+    stored = scene.get("articulation")
+    if stored is None:
+        return metadata
+    own = workspace_scene.task_articulation(step)
+    if own is None:
+        scene.pop("articulation")
+    else:
+        scene["articulation"] = {**stored, **own}
+    metadata["scene"] = scene
+    return metadata
 
 
 def scene_geometry(metadata):
@@ -290,6 +319,28 @@ class Signals:
         if target == "tray":
             self.tray_offset = np.abs(self.cup[:, :2] - scene["tray_center"])
             self.tray_bounds = np.asarray(TRAY_HALF_EXTENTS) - TRAY_RIM_THICKNESS
+        elif workspace_scene.is_articulated(target):
+            # Inside a drawer: in the drawer body's frame (so it moves with the
+            # drawer), the centre at least DRAWER_MARGIN inside the inner walls
+            # and resting on the bottom (at most DRAWER_REST_TOLERANCE above).
+            pose = np.asarray(arrays[f"scene/{target}_pose"], dtype=float)
+            w, x, y, z = pose[:, 3:7].T
+            # Rows of R^T (world -> body), R from the body's wxyz quaternion.
+            rt = np.stack([np.stack([1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)], -1),
+                           np.stack([2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)], -1),
+                           np.stack([2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)], -1)], 1)
+            local = np.einsum("nij,nj->ni", rt, self.cup - pose[:, :3])
+            center, half = workspace_scene.drawer_interior(target)
+            rest = center + [0, 0, object_half_height(obj)]
+            self.tray_offset = np.abs(local - rest)
+            self.tray_bounds = np.r_[half[:2] - DRAWER_MARGIN, DRAWER_REST_TOLERANCE]
+            # Confidence: a block resting on the bottom can sit against a wall
+            # (its centre half its width inside it) and be fully in, so the x/y
+            # margin is measured over the room between that and the bound
+            # (half width - DRAWER_MARGIN), not over the whole half-drawer.
+            footprint = prop_footprint(obj)
+            object_half = min(footprint[1]) if footprint[0] == "box" else footprint[1]
+            self.tray_room = np.r_[np.full(2, max(object_half - DRAWER_MARGIN, 1e-3)), DRAWER_REST_TOLERANCE]
         elif prop_footprint(target)[0] == "box":
             # Block target: offset in the block's own (yawed) frame, inside its top face.
             pose = np.asarray(arrays[f"scene/{target}_pose"], dtype=float)
@@ -602,7 +653,8 @@ def cup_to_tray_outcome(sig, active, drops, segments):
     margins = {"released": 1.}
     if len(window):
         bounds = np.asarray(sig.tray_bounds)
-        margins["in_tray"] = float(np.min(np.abs(bounds - sig.tray_offset[window]) / bounds).clip(0, 1))
+        room = getattr(sig, "tray_room", bounds)   # the bounds themselves, except in a drawer
+        margins["in_tray"] = float(np.min(np.abs(bounds - sig.tray_offset[window]) / room).clip(0, 1))
         if "upright" in criteria:
             margins["upright"] = float(ratio_margin(sig.tilt[window].max(), cfg.upright_max_deg))
         margins["settled"] = float(min(ratio_margin(sig.lin_speed[window].max(), cfg.settle_lin_speed),
@@ -650,10 +702,10 @@ def cup_to_tray_outcome(sig, active, drops, segments):
 
 def label_episode(arrays, metadata, cfg=LabelConfig()):
     """Phase labels, events and outcome for one episode (pure; no file I/O)."""
-    if articulation_of(metadata) is not None:
-        return label_articulated(arrays, metadata, cfg)
     if len(task_steps(metadata.get("task"))) > 1:
         return label_steps(arrays, metadata, cfg)
+    if articulation_of(metadata) is not None:
+        return label_articulated(arrays, metadata, cfg)
     sig = Signals(arrays, metadata, cfg)
     if sig.n < 2:
         raise ValueError("Episode needs at least two samples to label")
@@ -688,8 +740,12 @@ def label_steps(arrays, metadata, cfg=LabelConfig()):
     an "object" key. Each step's outcome is judged at the END of the episode
     (labeled from its stretch's start to the end), so knocking the apple off
     while placing the block fails the apple step. Success needs every step.
+    A task marked "ordered" (block_in_drawer) is cut differently; see
+    label_ordered_steps.
     """
     task, steps = metadata.get("task"), task_steps(metadata.get("task"))
+    if TASKS.get(task, {}).get("ordered"):
+        return label_ordered_steps(arrays, metadata, cfg)
     n = len(arrays["time/sim"])
     if n < 2:
         raise ValueError("Episode needs at least two samples to label")
@@ -699,7 +755,7 @@ def label_steps(arrays, metadata, cfg=LabelConfig()):
 
     def label_from(step, start):
         sliced = {key: value[start:] for key, value in arrays.items()}
-        return label_episode(sliced, {**metadata, "task": step}, cfg)
+        return label_episode(sliced, step_metadata(metadata, step), cfg)
 
     def first_touch(step, start):
         hits = np.flatnonzero(touched[step][start:])
@@ -734,22 +790,7 @@ def label_steps(arrays, metadata, cfg=LabelConfig()):
                 order.append(step)
             remaining = []
 
-    phase = np.zeros(n, dtype=np.int8)
-    segments, events = [], []
-    for step, begin, end, labels in pieces:
-        obj = TASKS[step]["object"]
-        length = end - begin
-        phase[begin:end] = labels["phase"][:length]
-        for segment in labels["segments"]:
-            if segment["start_sample"] >= length:
-                continue
-            segment = {**segment, "object": obj, "step": step,
-                       "start_sample": segment["start_sample"] + begin,
-                       "end_sample": min(segment["end_sample"], length) + begin}
-            segment["end_t"] = float(arrays["time/sim"][min(segment["end_sample"], n - 1)])
-            segments.append(segment)
-        events += [{**event, "object": obj, "step": step, "sample": event["sample"] + begin}
-                   for event in labels["events"] if event["sample"] < length]
+    phase, segments, events = stitch(arrays, pieces)
 
     criteria, margins, reason = {}, {}, None
     for step in steps:
@@ -777,6 +818,170 @@ def label_steps(arrays, metadata, cfg=LabelConfig()):
         "events": events, "outcome": outcome,
     }
 
+
+def stitch(arrays, pieces):
+    """Phase array, segments and events of (step, begin, end, labels) stretches.
+
+    Each stretch's labels (from labeling arrays[begin:]) are cut to its
+    length and shifted to episode samples; segments and events get the
+    step's "object" and "step".
+    """
+    n = len(arrays["time/sim"])
+    phase = np.zeros(n, dtype=np.int8)
+    segments, events = [], []
+    for step, begin, end, labels in pieces:
+        obj = workspace_scene.task_object(TASKS[step])
+        length = end - begin
+        phase[begin:end] = labels["phase"][:length]
+        for segment in labels["segments"]:
+            if segment["start_sample"] >= length:
+                continue
+            segment = {**segment, "object": obj, "step": step,
+                       "start_sample": segment["start_sample"] + begin,
+                       "end_sample": min(segment["end_sample"], length) + begin}
+            segment["end_t"] = float(arrays["time/sim"][min(segment["end_sample"], n - 1)])
+            segments.append(segment)
+        events += [{**event, "object": obj, "step": step, "sample": event["sample"] + begin}
+                   for event in labels["events"] if event["sample"] < length]
+
+    return phase, segments, events
+
+
+def step_goal(arrays, metadata, step, cfg):
+    """(per-sample bool, signals): `step`'s own success condition holds (its goal,
+    and at rest; debounced) and no hand or arm touches what it acts on (debounced)."""
+    meta = step_metadata(metadata, step)
+    if articulation_of(meta) is not None:
+        sig = ArticulatedSignals(arrays, meta, cfg)
+        raw = sig.q >= sig.open_threshold if sig.opens else sig.q <= sig.closed_tolerance
+        raw &= np.abs(sig.qd) < ARTICULATION_CONFIG["joint_settle_speed"]
+    else:
+        sig = Signals(arrays, meta, cfg)
+        raw = np.all(sig.tray_offset <= sig.tray_bounds, axis=1) & sig.tray_raw & ~sig.table_raw
+        raw &= (sig.lin_speed < cfg.settle_lin_speed) & (sig.ang_speed < cfg.settle_ang_speed)
+    return debounce(raw, sig.t, cfg.debounce) & ~sig.touch.any(axis=1), sig
+
+
+def step_done(arrays, metadata, step, cfg):
+    """End (exclusive) of the first cfg.settle_window over which `step` stays done and let go of; or None."""
+    goal, sig = step_goal(arrays, metadata, step, cfg)
+    for begin in rising(goal):
+        # End just after the sample cfg.settle_window past `begin`, so a stretch
+        # cut there has its whole final window inside the done period.
+        end = int(np.searchsorted(sig.t, sig.t[begin] + cfg.settle_window - 1e-9)) + 1
+        if end <= sig.n and goal[begin:end].all():
+            return end
+    return None
+
+
+NOT_REACHED = {"outcome": "not_reached", "success": False, "failure_reason": "not_reached", "criteria": {},
+               "margins": {}, "confidence": 0., "active_side": None, "bimanual": False, "regrasp_count": 0}
+
+
+def label_ordered_steps(arrays, metadata, cfg=LabelConfig()):
+    """Labels for an ordered task with steps: block_in_drawer = open_drawer,
+    block_to_drawer, close_drawer.
+
+    label_steps' "remaining object touched first" cannot cut this one: the
+    drawer is touched in steps 1 and 3. Here step k's stretch runs from the
+    end of step k-1 to where step k is done: its own success condition
+    (opened; block inside the drawer; ...) has held, with no hand on what it
+    acts on, for cfg.settle_window (the same 0.5 s the outcome is judged
+    over), so each stretch labeled on its own ends in a stable success. The
+    last step runs to the end. A step that is never done runs to the end too,
+    and the later steps are "not_reached". Each stretch is labeled as its
+    single task, as in label_steps; outcome["steps"] holds those per-step
+    results and outcome["stretches"] their sample ranges.
+
+    The episode's outcome is judged on the final state (COMPOUND_FAILURE_ORDER):
+    the drawer closed, the block in it, released and settled. Confidence is
+    the smallest final-state margin times tracking freshness, as elsewhere.
+    """
+    task, steps = metadata.get("task"), task_steps(metadata.get("task"))
+    t = np.asarray(arrays["time/sim"], dtype=float)
+    n = len(t)
+    if n < 2:
+        raise ValueError("Episode needs at least two samples to label")
+    cut = lambda begin, end: {key: value[begin:end] for key, value in arrays.items()}
+    start, pieces, outcomes, reached = 0, [], {}, {}
+    for k, step in enumerate(steps):
+        if n - start < 2:
+            outcomes[step] = dict(NOT_REACHED)
+            continue
+        reached[step] = start
+        end = n
+        if k < len(steps) - 1:
+            done = step_done(cut(start, n), metadata, step, cfg)
+            end = n if done is None else start + max(done, 2)
+        labels = label_episode(cut(start, end), step_metadata(metadata, step), cfg)
+        outcomes[step] = labels["outcome"]
+        pieces.append((step, start, end, labels))
+        start = end
+    phase, segments, events = stitch(arrays, pieces)
+
+    # Final state: the block step and the last (close) step, each labeled from
+    # where it started (the episode start if never reached) to the end.
+    articulated = [step for step in steps if workspace_scene.task_articulation(step)]
+    placing = [step for step in steps if not workspace_scene.task_articulation(step)]
+    opening, closing = articulated[0], articulated[-1]
+    final = {step: label_episode(cut(reached.get(step, 0), n), step_metadata(metadata, step), cfg)["outcome"]
+             for step in (*placing, closing)}
+    open_sig = ArticulatedSignals(arrays, step_metadata(metadata, opening), cfg)
+    prop = open_sig.object
+    criteria, margins = {}, {}
+    # Final-state criteria only: how the block got in (lifted or not) is not scored.
+    for step, outcome in final.items():
+        name = workspace_scene.task_object(TASKS[step])
+        criteria.update({f"{name}_{key}": value for key, value in outcome["criteria"].items()
+                         if key != "lifted_at_least_once"})
+        margins.update({f"{name}_{key}": value for key, value in outcome["margins"].items()
+                        if key != "lifted_at_least_once"})
+    duration = float(t[-1] - t[0])
+    long_enough = duration >= max(cfg.min_duration, cfg.settle_window)
+    success = all(criteria.values()) and long_enough
+    reason = None
+    if not success:
+        touched = False
+        for name in (prop, *(TASKS[step]["object"] for step in placing)):
+            touched |= bool(np.asarray(arrays[f"contacts/hand_{name}"], bool).any()
+                            or np.asarray(arrays[f"contacts/arm_{name}"], bool).any())
+        in_now, ever_in = True, True
+        for step in placing:
+            obj, target = TASKS[step]["object"], TASKS[step]["target"]
+            sig = Signals(arrays, step_metadata(metadata, step), cfg)
+            inside = np.all(sig.tray_offset <= sig.tray_bounds, axis=1) & sig.tray_raw & ~sig.table_raw
+            in_now &= bool(criteria[f"{obj}_in_{target}"])
+            ever_in &= bool(debounce(inside, t, cfg.debounce).any())
+        released = all(value for key, value in criteria.items() if key.endswith("_released"))
+        settled = all(value for key, value in criteria.items() if key.endswith("_settled"))
+        failing = {"never_touched": not touched,
+                   "drawer_not_opened": open_sig.q.max() < open_sig.open_threshold,
+                   "block_not_in_drawer": not in_now and not ever_in,
+                   "drawer_not_closed": not criteria.get(f"{prop}_closed", True),
+                   "block_fell_out": not in_now and ever_in,
+                   "not_released": not released, "not_settled": not settled, "too_short": not long_enough}
+        reason = next(name for name in COMPOUND_FAILURE_ORDER if failing[name])
+    fresh = min(outcome.get("settle_fresh_frac", 1.) for outcome in final.values())
+    sides = [outcomes[step]["active_side"] for step in steps if outcomes[step]["active_side"]]
+    stretches = [{"step": step, "start_sample": int(begin), "end_sample": int(end),
+                  "start_t": float(t[begin]), "end_t": float(t[min(end, n - 1)])}
+                 for step, begin, end, _ in pieces]
+    outcome = {
+        "outcome": "success" if success else "failure", "success": success,
+        "failure_reason": reason, "criteria": criteria, "margins": margins,
+        "confidence": float(np.clip(min(margins.values()) * fresh, 0, 1)),
+        "duration_s": duration,
+        "active_side": max(set(sides), key=sides.count) if sides else SIDES[1],
+        "bimanual": any(outcomes[step]["bimanual"] for step in steps),
+        "regrasp_count": sum(outcomes[step]["regrasp_count"] for step in steps),
+        "order": list(reached), "steps": outcomes, "stretches": stretches,
+    }
+    return {
+        "labeler_version": LABELER_VERSION, "config": {**asdict(cfg), **ARTICULATION_CONFIG},
+        "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "phase": phase, "phase_names": list(PHASES), "segments": segments,
+        "events": events, "outcome": outcome,
+    }
 
 # -- articulated tasks (open_drawer / close_drawer) ---------------------------------------
 class ArticulatedSignals:

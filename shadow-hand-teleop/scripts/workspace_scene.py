@@ -1,4 +1,5 @@
 """Procedural tabletop props. All distances are metres; mass is kilograms."""
+from contextlib import contextmanager
 from pathlib import Path
 
 import mujoco
@@ -152,8 +153,14 @@ ARTICULATED = {
     "drawer": {
         "cabinet": (.20, .24, .12),       # outer depth x width x height
         "wall": .01,                      # carcass wall thickness
-        "box": (.17, .20, .075),          # drawer tray outer depth x width x height
-        "front": (.012, .216, .096),      # front panel: inside the carcass opening
+        # A shallow drawer (round 2, block_in_drawer): a palm-down hand holds a
+        # block ~10 cm ahead of its wrist with the palm on the block's top, so
+        # setting the block on the bottom of a drawer open 12 cm puts the palm
+        # over the drawer front. Walls 4 cm and front 5 cm high leave the palm
+        # ~1.4 cm clear (7.5 / 9.6 cm stopped it 3 cm short; 4.5 / 5.5 cm
+        # still nudged the drawer). A 5 cm block stands 1.6 cm above the walls.
+        "box": (.17, .20, .040),          # drawer tray outer depth x width x height
+        "front": (.012, .216, .050),      # front panel: inside the carcass opening
         "drawer_wall": .006,
         "clearance": .004,                # drawer bottom above the carcass floor
         "travel": .12,
@@ -245,6 +252,12 @@ def drawer_origin(name):
     x, y = PROPS[name]["xy"]
     return np.array([x - depth / 2 + geometry["front"][0] + tray_depth / 2, y,
                      TABLE_TOP + wall + geometry["clearance"] + tray_height / 2])
+
+
+def drawer_front_top(name):
+    """World height of the top of a drawer's front panel (its tallest part)."""
+    geometry = ARTICULATED[name]
+    return drawer_origin(name)[2] - geometry["box"][2] / 2 - .002 + geometry["front"][2]
 
 
 def handle_offset(name):
@@ -372,6 +385,19 @@ def add_props(scene, names):
         add_visual(scene, body, name, spec, geom)
 
 
+# block_in_drawer's block start (centre x, y), from `check_reach.py
+# --block-in-drawer`: the left hand's palm-down pick has 4.4 cm to spare, the
+# block is 7.4 cm from the open drawer (and its handle) and 5 cm from the
+# tray. The window is small: the open hand reaches ~21 cm past its wrist and
+# 7 cm toward +y (little finger), which landed on the open drawer from
+# x .20 / y .08 on; from y .04 down its thumb lands on the tray's rim instead
+# of the block. Placing it in the drawer leaves 2.8 cm (the arm's low reach).
+DRAWER_BLOCK_START = (.18, .06)
+# Block centre inside the drawer: this far inside its inner walls, and at
+# most this far above resting on its bottom (episode_labels).
+DRAWER_MARGIN = .01
+DRAWER_REST_TOLERANCE = .01
+
 # Scored pick-and-place tasks (view_dual_arms.py --task). object: what to move;
 # target: where it must end up, either the fixed "tray" or a free prop
 # ("plate"); upright: whether it must also end upright. The props a task
@@ -407,6 +433,17 @@ TASKS = {
                                       "goal": "open", "open_fraction": 0.7}, "hand": "left"},
     "close_drawer": {"articulation": {"prop": "drawer", "joint": "drawer_slide", "start": 0.12,
                                       "goal": "closed", "closed_tolerance": 0.01}, "hand": "left"},
+    # Round 2: put the block in the drawer. "starts" moves a prop's start spot
+    # for this task only (task_layout); the block's default spot (.30, .27) is
+    # where the drawer front ends up when open. DRAWER_BLOCK_START is measured
+    # with `check_reach.py --block-in-drawer`. "joint_starts" sets an
+    # articulated joint's start for a task that is not itself an open/close
+    # task: block_to_drawer alone starts with the drawer fully open.
+    "block_to_drawer": {"object": "block", "target": "drawer", "upright": False, "hand": "left",
+                        "starts": {"block": DRAWER_BLOCK_START}, "joint_starts": {"drawer_slide": 0.12}},
+    # Ordered: each step starts after the previous one is done (episode_labels.label_steps).
+    "block_in_drawer": {"steps": ["open_drawer", "block_to_drawer", "close_drawer"], "ordered": True,
+                        "hand": "left", "starts": {"block": DRAWER_BLOCK_START}},
 }
 # An object counts as on the plate when its centre is this far inside the rim,
 # and on a block when its centre is this far inside the block's top face.
@@ -451,13 +488,84 @@ def task_joint_starts(model, task):
     (qpos - qpos0) along its axis, so 0 is always "closed". Empty for tasks
     without an articulation.
     """
-    articulation = task_articulation(task)
+    articulation = task_scene_articulation(task)
     if articulation is None:
         return {}
     low, high = articulation_range(articulation)
     if not low <= articulation["start"] <= high:
         raise ValueError(f"{task}: start {articulation['start']} is outside {articulation['joint']}'s range")
     return {int(model.joint(articulation["joint"]).qposadr[0]): float(articulation["start"])}
+
+
+def task_scene_articulation(task):
+    """The articulated joint a task's scene has, with its start: {"prop", "joint", "start", ...}.
+
+    An open/close task's own articulation (unchanged). Otherwise the first
+    step that sets one, in order: its articulation, or its "joint_starts"
+    (block_in_drawer: open_drawer's, so the drawer starts closed;
+    block_to_drawer alone: fully open). None if the task has no such joint.
+    """
+    own = task_articulation(task)
+    if own is not None:
+        return own
+    for step in task_steps(task):
+        spec = TASKS.get(step) or {}
+        if spec.get("articulation"):
+            return spec["articulation"]
+        for joint, start in spec.get("joint_starts", {}).items():
+            prop = next(name for name in ARTICULATED if articulated_joint(name) == joint)
+            return {"prop": prop, "joint": joint, "start": float(start)}
+    return None
+
+
+def task_starts(task):
+    """{prop: (x, y)} start spots a task moves (its own "starts", then its steps')."""
+    starts = {}
+    for name in (task, *task_steps(task)):
+        for prop, xy in (TASKS.get(name) or {}).get("starts", {}).items():
+            starts.setdefault(prop, tuple(xy))
+    return starts
+
+
+def apply_task_layout(task):
+    """Move the task's props to their task start spots in PROPS; return what to restore.
+
+    Same mechanism as randomize.place: the scene build, the at-start check
+    (object_start) and H all read PROPS. The live viewer applies it for the
+    whole run; scripts and tests use task_layout() so it is undone.
+    """
+    saved = {}
+    for prop, xy in task_starts(task).items():
+        saved[prop] = PROPS[prop]["xy"]
+        PROPS[prop]["xy"] = tuple(xy)
+    return saved
+
+
+def restore_layout(saved):
+    for prop, xy in saved.items():
+        PROPS[prop]["xy"] = xy
+
+
+@contextmanager
+def task_layout(task):
+    """apply_task_layout() for the duration of a with block."""
+    saved = apply_task_layout(task)
+    try:
+        yield
+    finally:
+        restore_layout(saved)
+
+
+def drawer_interior(name):
+    """(centre, half_extents) of a drawer's inside, in the drawer body's frame.
+
+    The centre is on the bottom's top face; the half extents are to the inner
+    faces of the walls (x, y) and the walls' height above the bottom (z).
+    """
+    geometry = ARTICULATED[name]
+    hx, hy, hz = (v / 2 for v in geometry["box"])
+    thick = geometry["drawer_wall"]
+    return np.array([0., 0., -hz + thick]), np.array([hx - thick, hy - thick, 2 * hz - thick])
 
 
 def task_objects(task):

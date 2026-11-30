@@ -94,7 +94,7 @@ class DrawerLayoutTests(unittest.TestCase):
     def test_existing_tasks_and_groups_do_not_load_the_drawer(self):
         self.assertNotIn("drawer", ws.PROP_GROUPS["all"])
         for task in ws.TASKS:
-            if "articulation" not in ws.TASKS[task]:
+            if ws.task_scene_articulation(task) is None:
                 self.assertNotIn("drawer", ws.task_props(task), task)
 
 

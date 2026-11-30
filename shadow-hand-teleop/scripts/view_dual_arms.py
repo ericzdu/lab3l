@@ -538,7 +538,7 @@ def parse_args():
         parser.error("--control-port must be 1-65535")
     if args.control_port is not None and not args.control_token:
         parser.error("--control-port needs --control-token")
-    from workspace_scene import expand_props, task_props
+    from workspace_scene import expand_props, task_layout, task_props
     from scenarios import ERRORS
     if args.task in ERRORS:
         parser.error(f"--task {args.task}: scenario file has an error: {ERRORS[args.task]}")
@@ -548,7 +548,8 @@ def parse_args():
         args.props += [name for name in task_props(args.task) if name not in args.props]
     if args.props:
         try:
-            args.props = expand_props(args.props)
+            with task_layout(args.task):   # the overlap check sees the task's start spots
+                args.props = expand_props(args.props)
         except ValueError as exc:
             parser.error(f"--props: {exc}")
         if args.wrist != "human" or not args.workspace:
@@ -597,6 +598,10 @@ def main():
         print(f"Randomized layout, seed {args.seed}: " + ", ".join(
             f"{name} at ({v['xy'][0]:.3f}, {v['xy'][1]:.3f}) {v['yaw_degrees']:.0f} deg"
             for name, v in args.randomization["objects"].items()), flush=True)
+    # A task's own start spots (block_in_drawer's block), for this whole
+    # launch like a randomized layout: the build, the at-start check and H read PROPS.
+    from workspace_scene import apply_task_layout
+    apply_task_layout(args.task)
     mapper = WristMapper(args.scale)
     model, data, controller, hands = setup(args.wrist, workspace=args.workspace, props=args.props,
                                            scene_config=args.scene_config, task=args.task)

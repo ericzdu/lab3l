@@ -291,9 +291,10 @@ class EpisodeRecorder:
         self.scene_config = scene_config
         self.scene_objects = tuple(scene_objects)
         self.tracked = self.props + self.scene_objects
-        # Articulated task (open_drawer / close_drawer) whose prop is in the scene, or None.
-        from workspace_scene import task_articulation
-        articulation = task_articulation(task)
+        # The task's articulated joint (open_drawer / close_drawer, or a step of
+        # block_in_drawer) whose prop is in the scene, or None.
+        from workspace_scene import task_scene_articulation
+        articulation = task_scene_articulation(task)
         self.articulation = articulation if articulation and articulation["prop"] in self.props else None
         self.scene_info = self._scene_info()
         # randomize.sample() result (seed and sampled values), or None: stored so
@@ -331,13 +332,17 @@ class EpisodeRecorder:
         from workspace_scene import PROPS
         import object_assets
         info = {}
-        from workspace_scene import articulation_range, handle_offset, task_articulation
-        articulation = task_articulation(self.task)
-        if articulation and articulation["prop"] in self.props:
+        from workspace_scene import articulation_range, handle_offset, task_starts
+        articulation = self.articulation
+        if articulation:
             # Stored so the labeler and replay never depend on current constants.
             info["articulation"] = {**articulation, "range": list(articulation_range(articulation)),
                                     "xy": list(PROPS[articulation["prop"]]["xy"]),
                                     "handle_offset": [round(float(v), 6) for v in handle_offset(articulation["prop"])]}
+        # Props a task moves from their usual spot (block_in_drawer's block).
+        starts = {name: list(xy) for name, xy in task_starts(self.task).items() if name in self.props}
+        if starts:
+            info["starts"] = starts
         assets = {name: object_assets.summary(PROPS[name]["asset"]) for name in self.props
                   if PROPS[name]["type"] == "asset"}
         if assets:
