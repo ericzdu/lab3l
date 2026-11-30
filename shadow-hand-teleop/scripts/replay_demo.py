@@ -26,19 +26,20 @@ def episode_model(metadata):
     from human_arms import build_human_model
     import workspace_scene
     scene_config = recorded_scene_config(scene)
-    # An articulated prop (the drawer cabinet) goes where it was recorded.
+    # An articulated prop (the drawer cabinet) and props a task moved (block_in_drawer's
+    # block, metadata.scene.starts) go where they were recorded.
     articulation = scene.get("articulation") or {}
-    prop = articulation.get("prop")
-    saved = None
-    if articulation.get("xy") and prop in workspace_scene.PROPS:
-        saved = workspace_scene.PROPS[prop]["xy"]
-        workspace_scene.PROPS[prop]["xy"] = tuple(articulation["xy"])
+    spots = {name: xy for name, xy in (scene.get("starts") or {}).items() if name in workspace_scene.PROPS}
+    if articulation.get("xy") and articulation.get("prop") in workspace_scene.PROPS:
+        spots[articulation["prop"]] = articulation["xy"]
+    saved = {name: workspace_scene.PROPS[name]["xy"] for name in spots}
+    for name, xy in spots.items():
+        workspace_scene.PROPS[name]["xy"] = tuple(xy)
     try:
         model = build_human_model(workspace=bool(scene.get("workspace")), props=scene.get("props") or (),
                                   scene_config=scene_config)
     finally:
-        if saved is not None:
-            workspace_scene.PROPS[prop]["xy"] = saved
+        workspace_scene.restore_layout(saved)
     recorded = metadata.get("model", {})
     for kind, count, name in (("joint_names", model.njnt, model.joint),
                               ("actuator_names", model.nu, model.actuator)):

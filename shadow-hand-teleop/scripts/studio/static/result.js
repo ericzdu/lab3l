@@ -44,6 +44,24 @@ function setCamera(camera, { keepTime = true, autoplay = false } = {}) {
   current.stopTimeline = renderTimeline($("timeline"), detail, video, frameTime);
 }
 
+// Per-step results for a task with steps (block_in_drawer, set_the_table).
+function renderSteps(steps) {
+  const list = $("step-results");
+  list.replaceChildren();
+  $("steps-row").hidden = steps.length === 0;
+  for (const step of steps) {
+    const item = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = step.step.replaceAll("_", " ");
+    const result = document.createElement("span");
+    result.className = step.outcome.replace(" ", "-");
+    const word = step.outcome === "success" ? "✓ done" : step.outcome === "fail" ? `✗ ${step.friendly_reason || "failed"}` : step.outcome;
+    result.textContent = word;
+    item.append(name, result);
+    list.append(item);
+  }
+}
+
 export async function showEpisode(folder, { autoplay = false } = {}) {
   const detail = await getJSON(`/api/episodes/${encodeURIComponent(folder)}`);
   if (current && current.stopTimeline) current.stopTimeline();
@@ -65,6 +83,7 @@ export async function showEpisode(folder, { autoplay = false } = {}) {
   $("confidence-fill").style.width = percent;
   $("confidence-text").textContent = detail.confidence == null ? "—" : percent;
   $("phase-strip").textContent = detail.phase_strip || "—";
+  renderSteps(detail.steps || []);
   setCamera("overview", { keepTime: false, autoplay });
   document.dispatchEvent(new CustomEvent("episode-shown", { detail: { folder } }));
 }

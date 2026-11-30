@@ -41,6 +41,21 @@ export function renderTimeline(container, detail, video, frameTime) {
     }
     container.append(div);
   }
+  // Tasks with steps: a thin divider where each step starts, named above the bar.
+  const steps = (detail.steps || []).filter((step) => step.start_t != null);
+  container.classList.toggle("with-steps", steps.length > 1);
+  if (steps.length > 1) {
+    steps.forEach((step, index) => {
+      const mark = document.createElement("div");
+      mark.className = index === 0 ? "step-mark first" : "step-mark";
+      mark.style.left = pct(step.start_t);
+      const name = document.createElement("span");
+      name.textContent = step.step.replaceAll("_", " ");
+      mark.append(name);
+      mark.title = `${name.textContent}: ${step.outcome}`;
+      container.append(mark);
+    });
+  }
   for (const event of detail.events) {
     const tick = document.createElement("div");
     tick.className = "tick";

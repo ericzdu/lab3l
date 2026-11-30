@@ -12,8 +12,9 @@ import re
 
 CAMERAS = ("overview", "operator")
 FOLDER_PATTERN = re.compile(r"^\d{8}-\d{6}_[A-Za-z0-9_-]+_(\d{4,})$")
-# Projector wording for each labeler failure_reason (episode_labels.FAILURE_ORDER
-# and ARTICULATED_FAILURE_ORDER).
+# Projector wording for each labeler failure_reason (episode_labels.FAILURE_ORDER,
+# ARTICULATED_FAILURE_ORDER and COMPOUND_FAILURE_ORDER), and "not_reached" for a
+# step of an ordered task that never started.
 FRIENDLY_REASONS = {
     "never_touched": "never touched the cup",
     "never_lifted": "never lifted",
@@ -25,17 +26,27 @@ FRIENDLY_REASONS = {
     "too_short": "too short",
     "not_opened": "drawer not open far enough",
     "not_closed": "drawer not fully closed",
+    "drawer_not_opened": "drawer never opened far enough",
+    "block_not_in_drawer": "block not put in the drawer",
+    "drawer_not_closed": "drawer not fully closed",
+    "block_fell_out": "block fell out of the drawer",
+    "not_reached": "not reached",
 }
 # Open/close tasks (open_drawer): the same reasons about the drawer, not a cup.
 ARTICULATED_REASONS = {"never_touched": "never touched the drawer", "not_settled": "drawer still moving"}
+# Ordered compound tasks (block_in_drawer): the drawer and the block.
+COMPOUND_REASONS = {"never_touched": "never touched the drawer or block",
+                    "not_settled": "drawer or block still moving"}
 PLACEMENT = {"placed": "placed", "dropped_in": "dropped in"}
 # Phases whose duration the one-line strip shows; the rest are named only.
 TIMED_PHASES = ("reach", "grasp", "transport", "place", "actuate")
 
 
-def friendly_reason(reason, articulated=False):
+def friendly_reason(reason, articulated=False, compound=False):
     if reason is None:
         return None
+    if compound and reason in COMPOUND_REASONS:
+        return COMPOUND_REASONS[reason]
     if articulated and reason in ARTICULATED_REASONS:
         return ARTICULATED_REASONS[reason]
     return FRIENDLY_REASONS.get(reason, str(reason).replace("_", " "))
@@ -64,6 +75,11 @@ def outcome_of(metadata):
     return ((metadata.get("labels") or {}).get("outcome")) or {}
 
 
+def is_compound(outcome):
+    """An ordered task with steps (block_in_drawer): its outcome lists their stretches."""
+    return "stretches" in outcome
+
+
 def summary(path, metadata):
     outcome = outcome_of(metadata)
     match = FOLDER_PATTERN.match(path.name)
@@ -76,7 +92,8 @@ def summary(path, metadata):
         "outcome": "success" if success is True else "fail" if success is False else "unlabeled",
         "failure_reason": outcome.get("failure_reason"),
         "friendly_reason": friendly_reason(outcome.get("failure_reason"),
-                                           bool((metadata.get("scene") or {}).get("articulation"))),
+                                           bool((metadata.get("scene") or {}).get("articulation")),
+                                           is_compound(outcome)),
         "confidence": outcome.get("confidence"),
         "placement": PLACEMENT.get(outcome.get("placement")),
         "grasp_assist": bool(metadata.get("grasp_assist")),
@@ -121,6 +138,42 @@ def phase_strip(segments):
     return " · ".join(parts)
 
 
+def steps_of(labels):
+    """Per-step stretches and results for a task with steps, in the order done ([] otherwise).
+
+    Each entry: step, start_t / end_t (None for a step never reached),
+    outcome ("success" / "fail" / "not reached") and friendly_reason. Times come
+    from outcome.stretches (ordered tasks) or the segments' "step" (set_the_table).
+    """
+    from workspace_scene import task_articulation
+    outcome = labels.get("outcome") or {}
+    results = outcome.get("steps") or {}
+    if not results:
+        return []
+    spans = {}
+    for stretch in outcome.get("stretches") or []:
+        spans[stretch["step"]] = (stretch["start_t"], stretch["end_t"])
+    if not spans:
+        for segment in labels.get("segments") or []:
+            step = segment.get("step")
+            if step is not None:
+                start, end = spans.get(step, (segment["start_t"], segment["end_t"]))
+                spans[step] = (min(start, segment["start_t"]), max(end, segment["end_t"]))
+    order = list(outcome.get("order") or []) + [step for step in results if step not in (outcome.get("order") or [])]
+    rows = []
+    for step in order:
+        result = results.get(step) or {}
+        start, end = spans.get(step, (None, None))
+        success = result.get("success")
+        state = "not reached" if result.get("outcome") == "not_reached" else \
+            "success" if success else "fail" if success is False else "unlabeled"
+        reason = result.get("failure_reason") if state == "fail" else None
+        rows.append({"step": step, "start_t": start, "end_t": end, "outcome": state,
+                     "friendly_reason": friendly_reason(reason, task_articulation(step) is not None)})
+    rows.sort(key=lambda row: (row["start_t"] is None, row["start_t"] or 0))
+    return rows
+
+
 def detail(path):
     """Everything the result card needs: outcome, segments, events and video timing."""
     import h5py
@@ -143,6 +196,7 @@ def detail(path):
         "events": [{key: event.get(key) for key in ("t", "kind", "side")}
                    for event in labels.get("events") or []],
         "phase_strip": phase_strip(labels.get("segments")),
+        "steps": steps_of(labels),
         "video_fps": video.get("fps"),
         "cameras": cameras,
     }

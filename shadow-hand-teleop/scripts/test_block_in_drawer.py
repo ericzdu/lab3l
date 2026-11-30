@@ -293,5 +293,83 @@ class RecorderTests(unittest.TestCase):
         self.assertEqual(metadata["labels"]["outcome"]["failure_reason"], "never_touched")
 
 
+
+class ScriptedTests(unittest.TestCase):
+    """Acceptance: the scripted block_in_drawer labels SUCCESS with its steps in order (video off)."""
+    @classmethod
+    def setUpClass(cls):
+        from scripted_drawer import run
+        cls.tmp = tempfile.TemporaryDirectory()
+        with contextlib.redirect_stdout(io.StringIO()):
+            cls.directory, cls.labels, cls.script = run("block_in_drawer", cls.tmp.name, video=False)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_labels_success_with_steps_in_order(self):
+        outcome = self.labels["outcome"]
+        self.assertTrue(outcome["success"], outcome)
+        self.assertEqual(outcome["order"], ["open_drawer", "block_to_drawer", "close_drawer"])
+        starts = [stretch["start_t"] for stretch in outcome["stretches"]]
+        self.assertEqual(starts, sorted(starts))
+        for step, result in outcome["steps"].items():
+            self.assertTrue(result["success"], (step, result))
+        self.assertEqual(outcome["active_side"], "left")
+        self.assertLess(self.script.max_reach_error, 1e-9)       # never outside the operator's limits
+        self.assertEqual(ws.PROPS["block"]["xy"], (.30, .27))      # the task layout was undone
+
+    def test_studio_detail_and_replay_model(self):
+        from replay_demo import episode_model
+        from studio.episodes import detail, list_episodes
+        row = detail(Path(self.directory))
+        self.assertEqual(row["outcome"], "success")
+        self.assertEqual([step["step"] for step in row["steps"]], ["open_drawer", "block_to_drawer", "close_drawer"])
+        self.assertEqual({step["outcome"] for step in row["steps"]}, {"success"})
+        self.assertIn("actuate", row["phase_strip"])
+        self.assertEqual(list_episodes(self.tmp.name)["successes"], 1)
+        with open(Path(self.directory) / "episode.json") as file:
+            metadata = json.load(file)
+        model = episode_model(metadata)
+        self.assertEqual(model.joint("block_free").qposadr.size, 1)
+        self.assertEqual(ws.PROPS["block"]["xy"], (.30, .27))
+
+
+class StudioTests(unittest.TestCase):
+    def test_picker_and_reasons(self):
+        from studio.episodes import friendly_reason
+        from studio.session import tasks
+        self.assertIn("block_in_drawer", tasks())
+        for reason, text in (("drawer_not_opened", "drawer never opened far enough"),
+                             ("block_not_in_drawer", "block not put in the drawer"),
+                             ("drawer_not_closed", "drawer not fully closed"),
+                             ("block_fell_out", "block fell out of the drawer")):
+            self.assertEqual(friendly_reason(reason, True, True), text)
+        self.assertEqual(friendly_reason("never_touched", True, True), "never touched the drawer or block")
+        self.assertEqual(friendly_reason("never_touched", True), "never touched the drawer")   # unchanged
+
+    def test_steps_from_stretches_or_segments(self):
+        from studio.episodes import steps_of
+        from episode_labels import label_episode
+        rows = steps_of(label_episode(*compound(placed=False)))
+        self.assertEqual([(row["step"], row["outcome"]) for row in rows],
+                         [("open_drawer", "success"), ("block_to_drawer", "fail"), ("close_drawer", "not reached")])
+        self.assertIsNone(rows[2]["start_t"])
+        # set_the_table (unordered): spans from the segments' "step".
+        labels = {"outcome": {"steps": {"apple_to_plate": {"success": True}, "block_to_plate": {"success": False,
+                                                                                               "failure_reason": "not_in_tray"}},
+                              "order": ["apple_to_plate", "block_to_plate"]},
+                  "segments": [{"step": "apple_to_plate", "start_t": 0., "end_t": 3.},
+                               {"step": "block_to_plate", "start_t": 3., "end_t": 7.}]}
+        rows = steps_of(labels)
+        self.assertEqual([(row["start_t"], row["end_t"], row["outcome"]) for row in rows],
+                         [(0., 3., "success"), (3., 7., "fail")])
+        self.assertEqual(steps_of({"outcome": {}}), [])
+        timeline = (Path(__file__).parent / "studio" / "static" / "timeline.js").read_text()
+        self.assertIn("step-mark", timeline)
+        page = (Path(__file__).parent / "studio" / "static" / "index.html").read_text()
+        self.assertIn('id="step-results"', page)
+
+
 if __name__ == "__main__":
     unittest.main()

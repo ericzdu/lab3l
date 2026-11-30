@@ -1,4 +1,5 @@
-"""Deterministic demos of the HOL-50 drawer tasks: open_drawer and close_drawer.
+"""Deterministic demos of the HOL-50 drawer tasks: open_drawer, close_drawer,
+block_to_drawer and block_in_drawer.
 
 Same method as scripted_cup_to_tray.py and scripted_prop_tasks.py: only
 controller targets within the operator's clip box and reach cap (Script), and
@@ -10,11 +11,18 @@ down.
   the drawer needs well under 1 N), lift the fingers out, back away, open.
 - close: make a fist, press the knuckles on the handle bar, push the wrist
   forward until the drawer is shut, back away.
+- block_to_drawer (drawer starts open): pick the block up palm down
+  (scripted_prop_tasks.place_object), lower it into the drawer near its front
+  wall, let go 6 mm above the bottom, lift straight out.
+- block_in_drawer: open, then block_to_drawer, then back to home, then close.
+  The block sits behind the drawer front, so the fist pushing the front never
+  touches it.
 
 The run is recorded as a scripted_demo episode and labeled. Simulation only;
 not a policy.
 
     .venv/bin/python scripts/scripted_drawer.py --task open_drawer
+    .venv/bin/python scripts/scripted_drawer.py --task block_in_drawer
     mjpython scripts/scripted_drawer.py --task close_drawer --viewer   # macOS
 """
 from __future__ import annotations
@@ -26,7 +34,7 @@ import numpy as np
 
 from scripted_cup_to_tray import SLOW, Script
 
-TASKS = ("open_drawer", "close_drawer")
+TASKS = ("open_drawer", "close_drawer", "block_to_drawer", "block_in_drawer")
 SIDE = "left"
 # Finger shapes (FF/MF/RF/LF J3 = knuckle, J0 = the two outer joints together;
 # the thumb stays open). HOOK curls the outer joints so the fingertips point
@@ -97,24 +105,54 @@ def close_drawer(script, task="close_drawer"):
     from workspace_scene import handle_center, task_articulation
     art = task_articulation(task)
     mirror = [1, 1, 1] if script.side == "left" else [1, -1, 1]
-    push = handle_center(art["prop"], art["start"]) + PUSH * mirror
+    opening = joint_value(script, task)   # the task start, or wherever block_in_drawer left it
+    push = handle_center(art["prop"], opening) + PUSH * mirror
     script.hold(.5)
     shape(script, FIST)
     script.move(push + [-.05, 0, .04])                        # in front of the handle
     script.move(push - [.015, 0, 0], speed=SLOW)              # knuckles just short of the bar
-    script.move(push + [art["start"] + PRESS, 0, 0], speed=PULL_SPEED, settle=.3)   # push it shut
-    script.move(push + [art["start"] - .06, 0, .04], speed=SLOW)                   # back off
+    script.move(push + [opening + PRESS, 0, 0], speed=PULL_SPEED, settle=.3)   # push it shut
+    script.move(push + [opening - .06, 0, .04], speed=SLOW)                   # back off
     shape(script, OPEN)
     script.move(script.controller.home[script.side], settle=.8)
 
 
+def block_to_drawer(script, task="block_to_drawer"):
+    # The grasp offset and drop spot are measured in check_reach (DRAWER_BLOCK_*).
+    from check_reach import DRAWER_BLOCK_GRASP, DRAWER_BLOCK_PLACE
+    from scripted_prop_tasks import place_object
+    from workspace_scene import TASKS as ALL_TASKS
+    spec = ALL_TASKS[task]
+    script.hold(.5)
+    place_object(script, spec["object"], spec["target"], DRAWER_BLOCK_PLACE, script.side,
+                 grasp_offset=DRAWER_BLOCK_GRASP)
+    script.move(script.controller.home[script.side], settle=.5)
+
+
+def block_in_drawer(script, task="block_in_drawer"):
+    open_drawer(script, "open_drawer")
+    block_to_drawer(script, "block_to_drawer")
+    close_drawer(script, "close_drawer")
+    script.hold(.8)                                           # let the labeler see it settle
+
+
+PERFORM = {"open_drawer": open_drawer, "close_drawer": close_drawer,
+           "block_to_drawer": block_to_drawer, "block_in_drawer": block_in_drawer}
+
+
 def run(task="open_drawer", record_dir=None, video=False, viewer=False, auto_label=True, grasp_assist=False):
     """Run once; return (episode directory, labels dict, Script)."""
+    from workspace_scene import task_layout
+    if task not in TASKS:
+        raise ValueError(f"task must be one of {TASKS}")
+    with task_layout(task):   # block_in_drawer's block start spot, undone afterwards
+        return _run(task, record_dir, video, viewer, auto_label, grasp_assist)
+
+
+def _run(task, record_dir, video, viewer, auto_label, grasp_assist):
     from episode_recorder import DEFAULT_RECORD_DIR, EpisodeRecorder
     from view_dual_arms import setup
     from workspace_scene import TASKS as ALL_TASKS, task_held_objects, task_props
-    if task not in TASKS:
-        raise ValueError(f"task must be one of {TASKS}")
     props = task_props(task)
     model, data, controller, hands = setup("human", workspace=True, props=props, task=task)
     assist = None
@@ -136,7 +174,7 @@ def run(task="open_drawer", record_dir=None, video=False, viewer=False, auto_lab
                         side=ALL_TASKS[task].get("hand", SIDE))
         script.assist = assist
         recorder.start(data)
-        (open_drawer if task == "open_drawer" else close_drawer)(script, task)
+        PERFORM[task](script, task)
         directory = recorder.stop(data, "user_stop")
     finally:
         if recorder.recording:
