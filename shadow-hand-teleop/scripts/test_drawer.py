@@ -130,6 +130,22 @@ class DrawerTaskTests(unittest.TestCase):
         self.assertAlmostEqual(data.qpos[int(model.joint("drawer_slide").qposadr[0])], 0.)
 
 
+class DrawerAssistTests(unittest.TestCase):
+    def test_assist_holds_the_drawer_by_its_handle_only(self):
+        import mujoco
+        from grasp_assist import GraspAssist
+        model, data, controller, hands = build(task="open_drawer")
+        assist = GraspAssist(model, hands, ws.task_held_objects("open_drawer"))
+        self.assertEqual(assist.handles, ["drawer"])
+        self.assertEqual({key for key in assist.welds}, {("left", "drawer"), ("right", "drawer")})
+        mujoco.mj_forward(model, data)
+        measured = assist.contacts.measure(model, data)
+        self.assertIn("hand_drawer_handle", measured)
+        # A fist pressing the front (not the handle) never counts as holding it.
+        touching = assist.touching(data)
+        self.assertEqual(touching["left"]["drawer"], (False, False, False))
+
+
 class DrawerRecorderTests(unittest.TestCase):
     def test_articulated_episode_datasets_metadata_and_start_gate(self):
         import h5py
@@ -283,6 +299,40 @@ class DrawerLabelTests(unittest.TestCase):
         arrays, metadata = episode()
         del metadata["scene"]
         self.assertTrue(label_episode(arrays, metadata)["outcome"]["success"])
+
+
+
+def is_subsequence(wanted, sequence):
+    remaining = iter(sequence)
+    return all(phase in remaining for phase in wanted)
+
+
+class ScriptedDrawerTests(unittest.TestCase):
+    """Acceptance: both scripted demos label SUCCESS with default settings (video off)."""
+    def run_task(self, task):
+        from scripted_drawer import run
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+            directory, labels, script = run(task, folder, video=False)
+            self.assertTrue((Path(directory) / "episode.h5").exists())
+            with open(Path(directory) / "episode.json") as file:
+                metadata = json.load(file)
+        self.assertEqual(metadata["source"], "scripted_demo")
+        self.assertFalse(metadata["grasp_assist"])
+        self.assertLess(script.max_reach_error, 1e-9)      # never outside the operator's limits
+        return labels
+
+    def test_open_drawer_labels_success(self):
+        labels = self.run_task("open_drawer")
+        self.assertTrue(labels["outcome"]["success"], labels["outcome"])
+        self.assertEqual(labels["outcome"]["active_side"], "left")
+        self.assertTrue(is_subsequence(["reach", "grasp", "actuate", "release", "retreat"], phases(labels)),
+                        phases(labels))
+
+    def test_close_drawer_labels_success(self):
+        labels = self.run_task("close_drawer")
+        self.assertTrue(labels["outcome"]["success"], labels["outcome"])
+        self.assertTrue(is_subsequence(["reach", "actuate", "release", "retreat"], phases(labels)),
+                        phases(labels))
 
 
 if __name__ == "__main__":
