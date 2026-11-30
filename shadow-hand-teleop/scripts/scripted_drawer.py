@@ -82,7 +82,7 @@ def open_drawer(script, task="open_drawer"):
     script.move(hook + HOVER)                                 # in front of and above the bar
     script.move(hook + OVER, speed=SLOW)                      # fingertips over the bar
     script.move(hook, speed=SLOW)                             # down behind it
-    pulled = hook - [travel, 0, 0]
+    pulled = hook - [travel + PRESS, 0, 0]                     # a little past the stop
     script.move(pulled, speed=PULL_SPEED, settle=.3)          # pull 12 cm toward the operator
     # Let go without touching the drawer again: lift the hooked fingertips
     # straight up out of the gap behind the bar, back off, then open.

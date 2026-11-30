@@ -302,6 +302,41 @@ class DrawerLabelTests(unittest.TestCase):
         self.assertTrue(label_episode(arrays, metadata)["outcome"]["success"])
 
 
+class ArticulationMarginTests(unittest.TestCase):
+    """Part A (round 2): margins relative to the travel left on each side of the threshold."""
+    def margin(self, value, goal="open"):
+        from episode_labels import travel_margin
+        threshold = .7 * .12 if goal == "open" else .01
+        return travel_margin(value, threshold, 0., .12)
+
+    def test_open_margins(self):
+        # (x - t) / (high - t): 0.116 m is 0.032 past 0.084 with 0.036 of room = 0.89
+        # (the old |x - t| / t gave 0.38); the end stop scores 1.
+        self.assertAlmostEqual(self.margin(.116), .032 / .036)
+        self.assertGreater(self.margin(.117), .9)
+        self.assertEqual(self.margin(.12), 1.)
+        self.assertEqual(self.margin(.125), 1.)              # clipped
+        self.assertLess(self.margin(.0845), .02)              # just over the threshold
+        self.assertAlmostEqual(self.margin(.042), .5)          # failing halfway: (t - x) / t
+        self.assertEqual(self.margin(0.), 1.)                  # failing by the whole threshold
+
+    def test_close_margins(self):
+        self.assertEqual(self.margin(0., "closed"), 1.)
+        self.assertAlmostEqual(self.margin(.005, "closed"), .5)
+        self.assertLess(self.margin(.0101, "closed"), .01)
+        self.assertAlmostEqual(self.margin(.065, "closed"), .5)   # failing: (x - t) / (high - t)
+
+    def test_labels_use_it(self):
+        from episode_labels import label_episode
+        opened = label_episode(*episode(q_to=.12))["outcome"]
+        self.assertEqual(opened["margins"]["opened"], 1.)
+        self.assertGreaterEqual(opened["confidence"], .9)
+        halfway = label_episode(*episode(q_to=.06))["outcome"]
+        self.assertAlmostEqual(halfway["margins"]["opened"], (.084 - .06) / .084)
+        closed = label_episode(*episode(goal="closed", q_from=.12, q_to=0., groups=(5,), handle=False))["outcome"]
+        self.assertEqual(closed["margins"]["closed"], 1.)
+
+
 
 def is_subsequence(wanted, sequence):
     remaining = iter(sequence)
@@ -326,6 +361,7 @@ class ScriptedDrawerTests(unittest.TestCase):
         labels = self.run_task("open_drawer")
         self.assertTrue(labels["outcome"]["success"], labels["outcome"])
         self.assertEqual(labels["outcome"]["active_side"], "left")
+        self.assertGreaterEqual(labels["outcome"]["confidence"], .9)
         self.assertTrue(is_subsequence(["reach", "grasp", "actuate", "release", "retreat"], phases(labels)),
                         phases(labels))
 

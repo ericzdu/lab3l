@@ -232,6 +232,24 @@ def ratio_margin(signal, threshold):
     return np.minimum(1., np.abs(np.asarray(signal, dtype=float) - threshold) / threshold)
 
 
+def travel_margin(value, threshold, low, high):
+    """Margin of a joint value against a threshold inside its range [low, high].
+
+    ratio_margin divides by the threshold itself, which suits open-ended
+    quantities (speeds, heights) but not a bounded joint: a drawer opened to
+    0.116 of 0.12 m sits near the end of its travel, yet |x - t| / t scores
+    it 0.38 against a 0.084 m threshold. Here the distance past the threshold
+    is divided by the room on that side of it: (x - t) / (high - t) above
+    the threshold, (t - x) / (t - low) below it. That serves both "at least"
+    criteria (opened: passing above) and "at most" ones (closed: passing
+    below). A joint at the far end of its range scores 1 and one just past
+    the threshold scores near 0. Clipped to [0, 1].
+    """
+    value = float(value)
+    room = high - threshold if value >= threshold else threshold - low
+    return float(np.clip(abs(value - threshold) / max(room, 1e-12), 0., 1.))
+
+
 class Signals:
     """Raw and debounced per-sample signals derived from recorded arrays."""
     def __init__(self, arrays, metadata, cfg):
@@ -914,10 +932,10 @@ def articulated_outcome(sig, active, events):
     settle_speed = ARTICULATION_CONFIG["joint_settle_speed"]
     if sig.opens:
         goal_key, goal_ok = "opened", bool(len(window) and q.min() >= sig.open_threshold)
-        goal_margin = float(ratio_margin(q.min(), sig.open_threshold)) if len(window) else 0.
+        goal_margin = travel_margin(q.min(), sig.open_threshold, sig.low, sig.high) if len(window) else 0.
     else:
         goal_key, goal_ok = "closed", bool(len(window) and q.max() <= sig.closed_tolerance)
-        goal_margin = float(ratio_margin(q.max(), sig.closed_tolerance)) if len(window) else 0.
+        goal_margin = travel_margin(q.max(), sig.closed_tolerance, sig.low, sig.high) if len(window) else 0.
     criteria = {goal_key: goal_ok,
                 "released": bool(len(window) and not sig.touch[window].any()),
                 "settled": bool(len(window) and speed.max() < settle_speed)}
