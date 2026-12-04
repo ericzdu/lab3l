@@ -50,7 +50,7 @@
       },
       {
         "mesh": "collision/hull_02.obj",
-        "volume_m3": 1.2183672107707599e-06
+        "volume_m3": 1.7690691971879034e-06
       },
       {
         "mesh": "collision/hull_03.obj",
@@ -102,6 +102,7 @@
     "Base colour texture only; PBR lighting properties are not preserved.",
     "Mass, friction and size are inputs, not inferred from the mesh.",
     "Measured: 7.5 in long, 230 g.",
-    "Turned 90 degrees so it lies across the palm-down hand's fingers."
+    "Turned 90 degrees so it lies across the palm-down hand's fingers.",
+    "The stem neck hull is widened slightly and overlaps the body and stem tip hulls."
   ]
 }
