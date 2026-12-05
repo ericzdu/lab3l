@@ -12,7 +12,7 @@ import audit_training_episodes
 def make_episode(root, number, *, success=True, bad_action=False, short_qvel=False):
     episode_id = f"20261204-120000_cup_to_tray_{number:04d}"
     folder = root / episode_id
-    folder.mkdir()
+    folder.mkdir(parents=True)
     path = folder / "episode.h5"
     metadata = {"episode_id": episode_id, "task": "cup_to_tray", "source": "keyboard",
                 "samples": 3, "labels": {"outcome": {"success": success}}}
