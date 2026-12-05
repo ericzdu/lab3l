@@ -101,6 +101,9 @@ def target_top(data, target):
     from workspace_scene import TABLE_TOP, TRAY_FLOOR, object_half_height
     if target == "tray":   # the tray body sits on the table: its floor, not its rim
         return TABLE_TOP + TRAY_FLOOR
+    from workspace_scene import drawer_interior, is_articulated
+    if is_articulated(target):   # a drawer: its bottom, wherever the drawer is
+        return data.body(target).xpos[2] + drawer_interior(target)[0][2]
     return data.body(target).xpos[2] + object_half_height(target)
 
 
@@ -109,6 +112,9 @@ def target_lift(target):
     from workspace_scene import TRAY_RIM_TOP, object_half_height
     if target == "tray":
         return TRAY_RIM_TOP + .02   # rim height plus margin
+    from workspace_scene import TABLE_TOP, drawer_front_top, is_articulated
+    if is_articulated(target):   # over the drawer's front panel (its tallest part)
+        return drawer_front_top(target) - TABLE_TOP + .02
     return 2 * object_half_height(target) + .02
 
 
@@ -119,8 +125,11 @@ def use_side(script, side):
         script.rotation = script.controller.home_rotations[side].copy()
 
 
-def place_object(script, obj, target, offset=(0, 0), side=SIDE):
-    """Pick `obj` up palm down with `side`'s hand and set it on `target` (plate, block or tray)."""
+def place_object(script, obj, target, offset=(0, 0), side=SIDE, grasp_offset=None):
+    """Pick `obj` up palm down with `side`'s hand and set it on `target` (plate, block, tray or drawer).
+
+    grasp_offset (object minus wrist, left hand) replaces the object's usual one.
+    """
     from workspace_scene import object_half_height, object_start
     use_side(script, side)
     data, sites = script.data, script.controller.sites
@@ -132,7 +141,8 @@ def place_object(script, obj, target, offset=(0, 0), side=SIDE):
     yaw = np.deg2rad(PROPS.get(obj, {}).get("yaw", 0.))
     turn = np.array([[np.cos(yaw), -np.sin(yaw)], [np.sin(yaw), np.cos(yaw)]])
     at = np.r_[turn @ np.asarray(special.get("at", (0, 0)), dtype=float), 0]
-    grasp_offset = mirror_offset(special.get("offset", GRASP_OFFSET), side)
+    grasp_offset = mirror_offset(grasp_offset if grasp_offset is not None
+                                 else special.get("offset", GRASP_OFFSET), side)
     grasp = np.r_[data.body(obj).xpos[:2], object_start(obj)[2]] + at - grasp_offset
     script.move(grasp + [0, 0, LIFT])                        # above the object
     script.move(grasp, speed=SLOW)                           # lower the palm onto it
@@ -142,7 +152,11 @@ def place_object(script, obj, target, offset=(0, 0), side=SIDE):
     held = data.body(obj).xpos - data.site_xpos[sites[side]]
     top = target_top(data, target)
     place = np.r_[data.body(target).xpos[:2] + offset, top + object_half_height(obj)] - held
-    script.move(place + [0, 0, LIFT])                        # over the target
+    # Over the target, high enough that the object's bottom clears it (a
+    # drawer's front panel); LIFT for the plate, tray and blocks.
+    from workspace_scene import TABLE_TOP
+    over = max(LIFT, TABLE_TOP + lift - top)
+    script.move(place + [0, 0, over])                        # over the target
     # Let go 6 mm above the target, the middle of the range every task passed
     # with +/-3 mm placement error: 4-8 mm. set_the_table bounds it (from 9 mm
     # the dropped block knocks the apple or itself off the small plate); the

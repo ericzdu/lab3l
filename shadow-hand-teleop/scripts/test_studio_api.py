@@ -83,8 +83,9 @@ class StudioApiTests(unittest.TestCase):
         self.assertEqual(self.get(f"/api/episodes/{self.unlabeled.name}").get_json()["cameras"], {})
 
     def test_friendly_reasons_cover_the_labeler(self):
-        from episode_labels import FAILURE_ORDER
-        self.assertEqual(set(FRIENDLY_REASONS), set(FAILURE_ORDER))
+        from episode_labels import ARTICULATED_FAILURE_ORDER, COMPOUND_FAILURE_ORDER, FAILURE_ORDER
+        self.assertEqual(set(FRIENDLY_REASONS), set(FAILURE_ORDER) | set(ARTICULATED_FAILURE_ORDER)
+                         | set(COMPOUND_FAILURE_ORDER) | {"not_reached"})
         self.assertEqual(phase_strip([]), "")
 
     def test_mp4_range_returns_206(self):

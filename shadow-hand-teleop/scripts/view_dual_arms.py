@@ -23,7 +23,7 @@ from arm_control import (ArmController, SIDES, WristMapper, build_arm_model,
 from hand_retargeting import actuator_indices, apply_targets
 
 
-def setup(wrist_mode="spherical", workspace=False, props=(), scene_config=None):
+def setup(wrist_mode="spherical", workspace=False, props=(), scene_config=None, task=None):
     if scene_config is not None and (wrist_mode != "human" or not workspace):
         raise ValueError("Photo-scene bundles require human arms and the tabletop workspace")
     if wrist_mode == "human":
@@ -39,6 +39,12 @@ def setup(wrist_mode="spherical", workspace=False, props=(), scene_config=None):
         controller_type = ArmController
     data = mujoco.MjData(model)
     controller = controller_type(model, data)
+    if task is not None and workspace and wrist_mode == "human":
+        # An articulated task (close_drawer) starts, and every reset returns, at its joint start.
+        from workspace_scene import task_joint_starts
+        controller.joint_starts = task_joint_starts(model, task)
+        if controller.joint_starts:
+            controller.reset(data)
     hands = {side: actuator_indices(model, side, include_wrist=wrist_mode == "panda") for side in SIDES}
     return model, data, controller, hands
 
@@ -532,7 +538,7 @@ def parse_args():
         parser.error("--control-port must be 1-65535")
     if args.control_port is not None and not args.control_token:
         parser.error("--control-port needs --control-token")
-    from workspace_scene import expand_props, task_props
+    from workspace_scene import expand_props, task_layout, task_props
     from scenarios import ERRORS
     if args.task in ERRORS:
         parser.error(f"--task {args.task}: scenario file has an error: {ERRORS[args.task]}")
@@ -542,7 +548,8 @@ def parse_args():
         args.props += [name for name in task_props(args.task) if name not in args.props]
     if args.props:
         try:
-            args.props = expand_props(args.props)
+            with task_layout(args.task):   # the overlap check sees the task's start spots
+                args.props = expand_props(args.props)
         except ValueError as exc:
             parser.error(f"--props: {exc}")
         if args.wrist != "human" or not args.workspace:
@@ -591,9 +598,13 @@ def main():
         print(f"Randomized layout, seed {args.seed}: " + ", ".join(
             f"{name} at ({v['xy'][0]:.3f}, {v['xy'][1]:.3f}) {v['yaw_degrees']:.0f} deg"
             for name, v in args.randomization["objects"].items()), flush=True)
+    # A task's own start spots (block_in_drawer's block), for this whole
+    # launch like a randomized layout: the build, the at-start check and H read PROPS.
+    from workspace_scene import apply_task_layout
+    apply_task_layout(args.task)
     mapper = WristMapper(args.scale)
     model, data, controller, hands = setup(args.wrist, workspace=args.workspace, props=args.props,
-                                           scene_config=args.scene_config)
+                                           scene_config=args.scene_config, task=args.task)
     if args.randomization is not None:
         randomize.apply_physics(model, args.randomization)
     finger_motion=FingerTransition(model) if not args.address else None

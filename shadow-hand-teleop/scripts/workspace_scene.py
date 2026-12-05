@@ -1,4 +1,5 @@
 """Procedural tabletop props. All distances are metres; mass is kilograms."""
+from contextlib import contextmanager
 from pathlib import Path
 
 import mujoco
@@ -134,10 +135,47 @@ PROPS = {
     # Lies across the left hand's fingers, beside the plate. Further forward
     # is out of the arm's low reach; this spot overlaps the block's.
     "banana": {"type": "asset", "asset": "banana", "xy": (.36, .30), "clashes": ("block",)},
+    # HOL-50: a fixed cabinet with one sliding drawer (open_drawer / close_drawer).
+    # Type "articulated": no free joint; see ARTICULATED for its geometry and
+    # add_articulated() for the build. xy is the cabinet's centre, in front of
+    # the LEFT hand (the right half always holds the cup and tray). Measured
+    # with `check_reach.py --drawer`: a palm-down hook on the handle and the
+    # whole 12 cm pull stay 4.6 cm inside the clip box and reach cap (x .48 or
+    # .55 leave only 2.4 cm; the mirrored spot is the same for the right hand).
+    # It overlaps the big block's and banana's default spots, so expand_props
+    # refuses those together (footprint check).
+    "drawer": {"type": "articulated", "xy": (.52, .25)},
+}
+# Geometry of articulated props (metres, kilograms). The cabinet is a hollow
+# carcass open at the front (-x, toward the operator); the drawer slides out
+# along -x on joint "<name>_slide", 0 = closed, `travel` = fully open.
+ARTICULATED = {
+    "drawer": {
+        "cabinet": (.20, .24, .12),       # outer depth x width x height
+        "wall": .01,                      # carcass wall thickness
+        # A shallow drawer (round 2, block_in_drawer): a palm-down hand holds a
+        # block ~10 cm ahead of its wrist with the palm on the block's top, so
+        # setting the block on the bottom of a drawer open 12 cm puts the palm
+        # over the drawer front. Walls 4 cm and front 5 cm high leave the palm
+        # ~1.4 cm clear (7.5 / 9.6 cm stopped it 3 cm short; 4.5 / 5.5 cm
+        # still nudged the drawer). A 5 cm block stands 1.6 cm above the walls.
+        "box": (.17, .20, .040),          # drawer tray outer depth x width x height
+        "front": (.012, .216, .050),      # front panel: inside the carcass opening
+        "drawer_wall": .006,
+        "clearance": .004,                # drawer bottom above the carcass floor
+        "travel": .12,
+        "mass": .40,
+        "damping": 4.,                    # N s/m: stops it coasting once let go
+        "frictionloss": .4,               # N
+        # Horizontal bar across the front, standing proud so fingers hook behind it.
+        "handle": {"length": .12, "radius": .006, "proud": .03, "height": .055},
+        "rgba": {"cabinet": (.45, .33, .22, 1), "front": (.74, .58, .40, 1),
+                 "handle": (.62, .64, .67, 1)},
+    },
 }
 # --props shortcuts: "all" keeps meaning the primitive props; "real" is the
 # YCB placeholder set; "sam" the team's own SAM 3D objects.
-PROP_GROUPS = {"all": [n for n, s in PROPS.items() if s["type"] != "asset"],
+PROP_GROUPS = {"all": [n for n, s in PROPS.items() if s["type"] not in ("asset", "articulated")],
                "real": ["real_apple", "real_block", "real_plate", "real_big_block"],
                "sam": ["sam_apple", "banana"]}
 
@@ -155,6 +193,12 @@ def expand_props(names):
     clashes = [f"{a} and {b}" for i, a in enumerate(result) for b in result[i + 1:]
                if tuple(PROPS[a]["xy"]) == tuple(PROPS[b]["xy"])
                or b in PROPS[a].get("clashes", ()) or a in PROPS[b].get("clashes", ())]
+    # An articulated prop (the drawer cabinet) is big: refuse any prop whose
+    # footprint overlaps it (scenarios.overlaps also covers the cup and tray).
+    if any(is_articulated(name) for name in result):
+        import scenarios
+        clashes += [f"{a} and {b}" for a, b in scenarios.overlaps(result)
+                    if (is_articulated(a) or is_articulated(b)) and a in result and b in result]
     if clashes:
         raise ValueError(f"These props share a spot on the table: {', '.join(clashes)}")
     return result
@@ -167,6 +211,8 @@ PROP_FRICTION = [1, .005, .001]
 
 
 def prop_half_height(spec):
+    if spec["type"] == "articulated":
+        return ARTICULATED[_articulated_name(spec)]["cabinet"][2] / 2
     if spec["type"] == "asset":
         import object_assets
         return object_assets.half_height(spec["asset"])
@@ -175,6 +221,115 @@ def prop_half_height(spec):
     size = spec["size"]
     return {"box": lambda: size[2], "sphere": lambda: size[0], "cylinder": lambda: size[1],
             "capsule": lambda: size[0] + size[1]}[spec["type"]]()
+
+
+def _articulated_name(spec):
+    return next(name for name, other in PROPS.items() if other is spec)
+
+
+def is_articulated(name):
+    return PROPS.get(name, {}).get("type") == "articulated"
+
+
+def articulated_joint(name):
+    return f"{name}_slide"
+
+
+def handle_center(name, opening=0.):
+    """World centre of an articulated prop's handle bar with the drawer `opening` m out."""
+    geometry = ARTICULATED[name]
+    depth, _, height = geometry["cabinet"]
+    x, y = PROPS[name]["xy"]
+    handle = geometry["handle"]
+    return np.array([x - depth / 2 - handle["proud"] - opening, y, TABLE_TOP + handle["height"]])
+
+
+def drawer_origin(name):
+    """World position of the drawer body (its tray's centre) when closed."""
+    geometry = ARTICULATED[name]
+    depth, wall = geometry["cabinet"][0], geometry["wall"]
+    tray_depth, _, tray_height = geometry["box"]
+    x, y = PROPS[name]["xy"]
+    return np.array([x - depth / 2 + geometry["front"][0] + tray_depth / 2, y,
+                     TABLE_TOP + wall + geometry["clearance"] + tray_height / 2])
+
+
+def drawer_front_top(name):
+    """World height of the top of a drawer's front panel (its tallest part)."""
+    geometry = ARTICULATED[name]
+    return drawer_origin(name)[2] - geometry["box"][2] / 2 - .002 + geometry["front"][2]
+
+
+def handle_offset(name):
+    """Handle-bar centre minus the drawer body's position (the same at any opening)."""
+    return handle_center(name) - drawer_origin(name)
+
+
+def add_articulated(scene, name):
+    """Fixed cabinet body `<name>_cabinet` plus the sliding drawer body `name`.
+
+    Drawer and cabinet never collide with each other (an exclude pair), so the
+    slide is clean; both collide with hands, arms and other objects.
+    """
+    geometry, spec = ARTICULATED[name], PROPS[name]
+    depth, width, height = geometry["cabinet"]
+    wall, rgba = geometry["wall"], geometry["rgba"]
+    box = mujoco.mjtGeom.mjGEOM_BOX
+    cabinet = scene.worldbody.add_body(name=f"{name}_cabinet", pos=[*spec["xy"], TABLE_TOP])
+    panels = {   # name: (centre in the cabinet frame, half sizes)
+        "floor": ([0, 0, wall / 2], [depth / 2, width / 2, wall / 2]),
+        "top": ([0, 0, height - wall / 2], [depth / 2, width / 2, wall / 2]),
+        "back": ([depth / 2 - wall / 2, 0, height / 2], [wall / 2, width / 2, height / 2]),
+        "left": ([0, width / 2 - wall / 2, height / 2], [depth / 2, wall / 2, height / 2]),
+        "right": ([0, -width / 2 + wall / 2, height / 2], [depth / 2, wall / 2, height / 2]),
+    }
+    for panel, (pos, size) in panels.items():
+        cabinet.add_geom(name=f"{name}_cabinet_{panel}", type=box, pos=pos, size=size,
+                         rgba=list(rgba["cabinet"]), friction=PROP_FRICTION)
+    # Drawer body origin: centre of the drawer tray when closed, its front
+    # panel flush with the cabinet front.
+    tray_depth, tray_width, tray_height = geometry["box"]
+    front_depth, front_width, front_height = geometry["front"]
+    thick = geometry["drawer_wall"]
+    bottom = wall + geometry["clearance"]
+    origin = [-depth / 2 + front_depth + tray_depth / 2, 0, bottom + tray_height / 2]
+    drawer = cabinet.add_body(name=name, pos=origin)
+    drawer.add_joint(name=articulated_joint(name), type=mujoco.mjtJoint.mjJNT_SLIDE, axis=[-1, 0, 0],
+                     range=[0, geometry["travel"]], limited=True, damping=geometry["damping"],
+                     frictionloss=geometry["frictionloss"], armature=.01,
+                     solref_limit=[.02, 1], solimp_limit=[.9, .95, .001, .5, 2])
+    hx, hy, hz = tray_depth / 2, tray_width / 2, tray_height / 2
+    parts = {
+        "bottom": ([0, 0, -hz + thick / 2], [hx, hy, thick / 2]),
+        "back": ([hx - thick / 2, 0, 0], [thick / 2, hy, hz]),
+        "side_left": ([0, hy - thick / 2, 0], [hx, thick / 2, hz]),
+        "side_right": ([0, -hy + thick / 2, 0], [hx, thick / 2, hz]),
+        "inner_front": ([-hx + thick / 2, 0, 0], [thick / 2, hy, hz]),
+    }
+    mass = geometry["mass"]
+    for part, (pos, size) in parts.items():
+        drawer.add_geom(name=f"{name}_{part}", type=box, pos=pos, size=size,
+                        rgba=list(rgba["front"]), mass=mass / 8, friction=PROP_FRICTION)
+    front_x = -hx - front_depth / 2
+    front_z = -hz + front_height / 2 - .002
+    drawer.add_geom(name=f"{name}_front", type=box, pos=[front_x, 0, front_z],
+                    size=[front_depth / 2, front_width / 2, front_height / 2],
+                    rgba=list(rgba["front"]), mass=mass * 3 / 8, friction=PROP_FRICTION)
+    handle = geometry["handle"]
+    bar_x = -hx - front_depth - handle["proud"]
+    bar_z = TABLE_TOP + handle["height"] - (TABLE_TOP + bottom + hz)  # handle height above the table
+    half = handle["length"] / 2
+    capsule = mujoco.mjtGeom.mjGEOM_CAPSULE
+    drawer.add_geom(name=f"{name}_handle", type=capsule, fromto=[bar_x, -half, bar_z, bar_x, half, bar_z],
+                    size=[handle["radius"], 0, 0], rgba=list(rgba["handle"]), mass=.01,
+                    friction=PROP_FRICTION, condim=CUP_CONDIM)
+    for i, y in enumerate((-half, half)):
+        drawer.add_geom(name=f"{name}_handle_post_{i}", type=capsule,
+                        fromto=[bar_x, y, bar_z, -hx - front_depth, y, bar_z], size=[handle["radius"], 0, 0],
+                        rgba=list(rgba["handle"]), mass=.005, friction=PROP_FRICTION, condim=CUP_CONDIM)
+    scene.add_exclude(bodyname1=f"{name}_cabinet", bodyname2=name)
+    # Grasp assist holds the hand to the drawer (its handle), like any held object.
+    add_assist_welds(scene, name)
 
 
 def prop_start(name):
@@ -200,6 +355,9 @@ def add_props(scene, names):
     expand_props(names)   # refuses props that share a spot
     for name in (n for n in PROPS if n in names):
         spec = PROPS[name]
+        if spec["type"] == "articulated":
+            add_articulated(scene, name)
+            continue
         # Scenario props (scenarios.py) may be turned about +Z ("yaw", degrees).
         half = np.deg2rad(spec.get("yaw", 0.)) / 2
         body = scene.worldbody.add_body(name=name, pos=prop_start(name),
@@ -226,6 +384,19 @@ def add_props(scene, names):
         from prop_visuals import add_visual
         add_visual(scene, body, name, spec, geom)
 
+
+# block_in_drawer's block start (centre x, y), from `check_reach.py
+# --block-in-drawer`: the left hand's palm-down pick has 4.4 cm to spare, the
+# block is 7.4 cm from the open drawer (and its handle) and 5 cm from the
+# tray. The window is small: the open hand reaches ~21 cm past its wrist and
+# 7 cm toward +y (little finger), which landed on the open drawer from
+# x .20 / y .08 on; from y .04 down its thumb lands on the tray's rim instead
+# of the block. Placing it in the drawer leaves 2.8 cm (the arm's low reach).
+DRAWER_BLOCK_START = (.18, .06)
+# Block centre inside the drawer: this far inside its inner walls, and at
+# most this far above resting on its bottom (episode_labels).
+DRAWER_MARGIN = .01
+DRAWER_REST_TOLERANCE = .01
 
 # Scored pick-and-place tasks (view_dual_arms.py --task). object: what to move;
 # target: where it must end up, either the fixed "tray" or a free prop
@@ -254,6 +425,25 @@ TASKS = {
     # The team's SAM 3D objects onto the (YCB) plate.
     "sam_apple_to_plate": {"object": "sam_apple", "target": "real_plate", "upright": False},
     "banana_to_plate":    {"object": "banana", "target": "real_plate", "upright": False},
+    # HOL-50 open/close tasks on an articulated prop (no object to carry, no
+    # target): "articulation" names the prop, its joint, the joint value the
+    # episode starts from (setup(task=...) and H reset to it) and the goal.
+    # Scored by episode_labels.articulated_outcome. Not randomized.
+    "open_drawer":  {"articulation": {"prop": "drawer", "joint": "drawer_slide", "start": 0.0,
+                                      "goal": "open", "open_fraction": 0.7}, "hand": "left"},
+    "close_drawer": {"articulation": {"prop": "drawer", "joint": "drawer_slide", "start": 0.12,
+                                      "goal": "closed", "closed_tolerance": 0.01}, "hand": "left"},
+    # Round 2: put the block in the drawer. "starts" moves a prop's start spot
+    # for this task only (task_layout); the block's default spot (.30, .27) is
+    # where the drawer front ends up when open. DRAWER_BLOCK_START is measured
+    # with `check_reach.py --block-in-drawer`. "joint_starts" sets an
+    # articulated joint's start for a task that is not itself an open/close
+    # task: block_to_drawer alone starts with the drawer fully open.
+    "block_to_drawer": {"object": "block", "target": "drawer", "upright": False, "hand": "left",
+                        "starts": {"block": DRAWER_BLOCK_START}, "joint_starts": {"drawer_slide": 0.12}},
+    # Ordered: each step starts after the previous one is done (episode_labels.label_steps).
+    "block_in_drawer": {"steps": ["open_drawer", "block_to_drawer", "close_drawer"], "ordered": True,
+                        "hand": "left", "starts": {"block": DRAWER_BLOCK_START}},
 }
 # An object counts as on the plate when its centre is this far inside the rim,
 # and on a block when its centre is this far inside the block's top face.
@@ -274,12 +464,116 @@ def task_steps(task):
     return list(TASKS.get(task, {}).get("steps", [task]))
 
 
+def task_articulation(task):
+    """The task's articulation spec (see TASKS open_drawer), or None for pick-and-place."""
+    return (TASKS.get(task) or {}).get("articulation")
+
+
+def task_object(spec):
+    """What a single-step task's hand acts on: its object, or its articulated prop."""
+    return spec.get("object") or (spec.get("articulation") or {}).get("prop")
+
+
+def articulation_range(articulation):
+    """(low, high) joint range of an articulation spec's prop."""
+    return 0., ARTICULATED[articulation["prop"]]["travel"]
+
+
+def task_joint_starts(model, task):
+    """{qpos address: value} that put the task's articulated joint at its start.
+
+    HumanArmController.reset applies these after mj_resetData (setup(task=...)
+    stores them), so a model starts, and every H/reset returns, there. The
+    model's qpos0 stays 0: MuJoCo places a slide joint's body at
+    (qpos - qpos0) along its axis, so 0 is always "closed". Empty for tasks
+    without an articulation.
+    """
+    articulation = task_scene_articulation(task)
+    if articulation is None:
+        return {}
+    low, high = articulation_range(articulation)
+    if not low <= articulation["start"] <= high:
+        raise ValueError(f"{task}: start {articulation['start']} is outside {articulation['joint']}'s range")
+    return {int(model.joint(articulation["joint"]).qposadr[0]): float(articulation["start"])}
+
+
+def task_scene_articulation(task):
+    """The articulated joint a task's scene has, with its start: {"prop", "joint", "start", ...}.
+
+    An open/close task's own articulation (unchanged). Otherwise the first
+    step that sets one, in order: its articulation, or its "joint_starts"
+    (block_in_drawer: open_drawer's, so the drawer starts closed;
+    block_to_drawer alone: fully open). None if the task has no such joint.
+    """
+    own = task_articulation(task)
+    if own is not None:
+        return own
+    for step in task_steps(task):
+        spec = TASKS.get(step) or {}
+        if spec.get("articulation"):
+            return spec["articulation"]
+        for joint, start in spec.get("joint_starts", {}).items():
+            prop = next(name for name in ARTICULATED if articulated_joint(name) == joint)
+            return {"prop": prop, "joint": joint, "start": float(start)}
+    return None
+
+
+def task_starts(task):
+    """{prop: (x, y)} start spots a task moves (its own "starts", then its steps')."""
+    starts = {}
+    for name in (task, *task_steps(task)):
+        for prop, xy in (TASKS.get(name) or {}).get("starts", {}).items():
+            starts.setdefault(prop, tuple(xy))
+    return starts
+
+
+def apply_task_layout(task):
+    """Move the task's props to their task start spots in PROPS; return what to restore.
+
+    Same mechanism as randomize.place: the scene build, the at-start check
+    (object_start) and H all read PROPS. The live viewer applies it for the
+    whole run; scripts and tests use task_layout() so it is undone.
+    """
+    saved = {}
+    for prop, xy in task_starts(task).items():
+        saved[prop] = PROPS[prop]["xy"]
+        PROPS[prop]["xy"] = tuple(xy)
+    return saved
+
+
+def restore_layout(saved):
+    for prop, xy in saved.items():
+        PROPS[prop]["xy"] = xy
+
+
+@contextmanager
+def task_layout(task):
+    """apply_task_layout() for the duration of a with block."""
+    saved = apply_task_layout(task)
+    try:
+        yield
+    finally:
+        restore_layout(saved)
+
+
+def drawer_interior(name):
+    """(centre, half_extents) of a drawer's inside, in the drawer body's frame.
+
+    The centre is on the bottom's top face; the half extents are to the inner
+    faces of the walls (x, y) and the walls' height above the bottom (z).
+    """
+    geometry = ARTICULATED[name]
+    hx, hy, hz = (v / 2 for v in geometry["box"])
+    thick = geometry["drawer_wall"]
+    return np.array([0., 0., -hz + thick]), np.array([hx - thick, hy - thick, 2 * hz - thick])
+
+
 def task_objects(task):
     """Objects and targets a task involves, in order, without duplicates."""
     names = []
     for step in task_steps(task):
         spec = TASKS.get(step, {})
-        for name in (spec.get("object"), spec.get("target")):
+        for name in (task_object(spec), spec.get("target")):
             if name and name not in names:
                 names.append(name)
     return names
@@ -301,7 +595,7 @@ def task_held_objects(task):
         return ["cup"]
     names = []
     for step in task_steps(task):
-        name = TASKS[step]["object"]
+        name = task_object(TASKS[step])
         if name not in names:
             names.append(name)
     return names
@@ -314,6 +608,9 @@ def object_half_height(name):
 def prop_footprint(name):
     """("round", radius) or ("box", (half_x, half_y)): a target's top, for scoring."""
     spec = PROPS[name]
+    if spec["type"] == "articulated":   # the cabinet's outline
+        depth, width, _ = ARTICULATED[name]["cabinet"]
+        return "box", (depth / 2, width / 2)
     if spec["type"] == "asset":
         import object_assets
         return object_assets.footprint(spec["asset"])

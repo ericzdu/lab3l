@@ -274,8 +274,11 @@ class TaskSceneTests(unittest.TestCase):
             return np.linalg.norm(data.site_xpos[controller.sites[side]] - goal)
 
         for task, spec in TASKS.items():
-            if "steps" in spec or spec["object"] == "cup":
-                continue   # steps are checked as single tasks; scripted_cup_to_tray covers the cup
+            if "steps" in spec or "articulation" in spec or spec["object"] == "cup" \
+                    or base.workspace_scene.is_articulated(spec["target"]):
+                # steps are checked as single tasks; scripted_cup_to_tray covers the cup;
+                # the drawer's pull path and block_to_drawer are checked in test_drawer.py
+                continue
             side = spec.get("hand") or hand[spec["target"]]   # scenario steps say which hand
             obj, target = spec["object"], spec["target"]
             props = tuple(task_props(task))
