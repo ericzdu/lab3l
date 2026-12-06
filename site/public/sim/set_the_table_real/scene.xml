@@ -1,0 +1,761 @@
+<mujoco model="human_shaped_dual_arms">
+  <compiler angle="radian"/>
+
+  <option impratio="10" integrator="implicitfast" cone="elliptic"/>
+
+  <statistic extent="0.7" center="0 0 0.2"/>
+
+  <visual>
+    <global azimuth="180" elevation="-25"/>
+    <rgba haze="0.15 0.25 0.35 1"/>
+  </visual>
+
+  <default>
+    <default class="left_main">
+      <default class="left_left_hand">
+        <mesh scale="0.001 0.001 0.001"/>
+        <joint armature="0.0002" damping="0.05" frictionloss="0.01" axis="1 0 0"/>
+        <general forcerange="-1 1" biastype="affine" biasprm="0 -1"/>
+        <default class="left_wrist">
+          <joint damping="0.5"/>
+          <default class="left_wrist_y">
+            <joint range="-0.523599 0.174533" axis="0 -1 0"/>
+            <general ctrlrange="-0.523599 0.174533" forcerange="-10 10" gainprm="10" biasprm="0 -10"/>
+          </default>
+          <default class="left_wrist_x">
+            <joint range="-0.698132 0.488692"/>
+            <general ctrlrange="-0.698132 0.488692" forcerange="-5 5" gainprm="8" biasprm="0 -8"/>
+          </default>
+        </default>
+        <default class="left_thumb">
+          <default class="left_thbase">
+            <joint range="-1.0472 1.0472" axis="0 0 1"/>
+            <general ctrlrange="-1.0472 1.0472" forcerange="-3 3" gainprm="0.4" biasprm="0 -0.4"/>
+          </default>
+          <default class="left_thproximal">
+            <joint range="0 1.22173" axis="-1 0 0"/>
+            <general ctrlrange="0 1.22173" forcerange="-2 2"/>
+          </default>
+          <default class="left_thhub">
+            <joint range="-0.20944 0.20944" axis="-1 0 0"/>
+            <general ctrlrange="-0.20944 0.20944" gainprm="0.5" biasprm="0 -0.5"/>
+          </default>
+          <default class="left_thmiddle">
+            <joint range="-0.698132 0.698132" axis="0 -1 0"/>
+            <general ctrlrange="-0.698132 0.698132" gainprm="1.5" biasprm="0 -1.5"/>
+          </default>
+          <default class="left_thdistal">
+            <joint range="-0.261799 1.5708"/>
+            <general ctrlrange="-0.261799 1.5708"/>
+          </default>
+        </default>
+        <default class="left_metacarpal">
+          <joint range="0 0.785398" axis="0.573576 0 0.819152"/>
+          <general ctrlrange="0 0.785398"/>
+        </default>
+        <default class="left_knuckle">
+          <joint range="-0.349066 0.349066" axis="0 -1 0"/>
+          <general ctrlrange="-0.349066 0.349066"/>
+        </default>
+        <default class="left_proximal">
+          <joint range="-0.261799 1.5708"/>
+          <general ctrlrange="-0.261799 1.5708"/>
+        </default>
+        <default class="left_middle_distal">
+          <joint range="0 1.5708"/>
+          <general ctrlrange="0 3.1415" gainprm="0.5" biasprm="0 -0.5"/>
+        </default>
+        <default class="left_plastic">
+          <geom solref="0.005" solimp="0.5 0.99 0.0001"/>
+          <default class="left_plastic_visual">
+            <geom type="mesh" contype="0" conaffinity="0" group="2" material="black"/>
+          </default>
+          <default class="left_plastic_collision">
+            <geom group="3"/>
+          </default>
+        </default>
+      </default>
+    </default>
+    <default class="right_main">
+      <default class="right_right_hand">
+        <mesh scale="0.001 0.001 0.001"/>
+        <joint armature="0.0002" damping="0.05" frictionloss="0.01" axis="1 0 0"/>
+        <general forcerange="-1 1" biastype="affine" biasprm="0 -1"/>
+        <default class="right_wrist">
+          <joint damping="0.5"/>
+          <default class="right_wrist_y">
+            <joint range="-0.523599 0.174533" axis="0 1 0"/>
+            <general ctrlrange="-0.523599 0.174533" forcerange="-10 10" gainprm="10" biasprm="0 -10"/>
+          </default>
+          <default class="right_wrist_x">
+            <joint range="-0.698132 0.488692"/>
+            <general ctrlrange="-0.698132 0.488692" forcerange="-5 5" gainprm="8" biasprm="0 -8"/>
+          </default>
+        </default>
+        <default class="right_thumb">
+          <default class="right_thbase">
+            <joint range="-1.0472 1.0472" axis="0 0 -1"/>
+            <general ctrlrange="-1.0472 1.0472" forcerange="-3 3" gainprm="0.4" biasprm="0 -0.4"/>
+          </default>
+          <default class="right_thproximal">
+            <joint range="0 1.22173"/>
+            <general ctrlrange="0 1.22173" forcerange="-2 2"/>
+          </default>
+          <default class="right_thhub">
+            <joint range="-0.20944 0.20944"/>
+            <general ctrlrange="-0.20944 0.20944" gainprm="0.5" biasprm="0 -0.5"/>
+          </default>
+          <default class="right_thmiddle">
+            <joint range="-0.698132 0.698132" axis="0 -1 0"/>
+            <general ctrlrange="-0.698132 0.698132" gainprm="1.5" biasprm="0 -1.5"/>
+          </default>
+          <default class="right_thdistal">
+            <joint range="-0.261799 1.5708"/>
+            <general ctrlrange="-0.261799 1.5708"/>
+          </default>
+        </default>
+        <default class="right_metacarpal">
+          <joint range="0 0.785398" axis="0.573576 0 0.819152"/>
+          <general ctrlrange="0 0.785398"/>
+        </default>
+        <default class="right_knuckle">
+          <joint range="-0.349066 0.349066" axis="0 -1 0"/>
+          <general ctrlrange="-0.349066 0.349066"/>
+        </default>
+        <default class="right_proximal">
+          <joint range="-0.261799 1.5708"/>
+          <general ctrlrange="-0.261799 1.5708"/>
+        </default>
+        <default class="right_middle_distal">
+          <joint range="0 1.5708"/>
+          <general ctrlrange="0 3.1415" gainprm="0.5" biasprm="0 -0.5"/>
+        </default>
+        <default class="right_plastic">
+          <geom solref="0.005" solimp="0.5 0.99 0.0001"/>
+          <default class="right_plastic_visual">
+            <geom type="mesh" contype="0" conaffinity="0" group="2" material="black"/>
+          </default>
+          <default class="right_plastic_collision">
+            <geom group="3"/>
+          </default>
+        </default>
+      </default>
+    </default>
+  </default>
+
+  <asset>
+    <texture type="skybox" colorspace="auto" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072"/>
+    <texture type="2d" colorspace="auto" name="groundplane" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3" markrgb="0.8 0.8 0.8" width="300" height="300"/>
+    <texture type="2d" colorspace="linear" name="real_apple_visual_0_texture" file="132d444ec66d_visual_0.png"/>
+    <texture type="2d" colorspace="linear" name="real_block_visual_0_texture" file="fb45f25978d1_visual_0.png"/>
+    <texture type="2d" colorspace="linear" name="real_plate_visual_0_texture" file="b5dd08d5ccb4_visual_0.png"/>
+    <material name="groundplane" texture="groundplane" texrepeat="5 5" texuniform="true" reflectance="0.2"/>
+    <material name="left_black" shininess="0.25" rgba="0.16355 0.16355 0.16355 1"/>
+    <material name="left_gray" specular="0" shininess="0.25" rgba="0.80848 0.80848 0.80848 1"/>
+    <material name="left_metallic" specular="0" shininess="0.25" rgba="0.9 0.9 0.9 1"/>
+    <material name="right_black" shininess="0.25" rgba="0.16355 0.16355 0.16355 1"/>
+    <material name="right_gray" specular="0" shininess="0.25" rgba="0.80848 0.80848 0.80848 1"/>
+    <material name="right_metallic" specular="0" shininess="0.25" rgba="0.9 0.9 0.9 1"/>
+    <material name="real_apple_visual_0_material" texture="real_apple_visual_0_texture"/>
+    <material name="real_block_visual_0_material" texture="real_block_visual_0_texture"/>
+    <material name="real_plate_visual_0_material" texture="real_plate_visual_0_texture"/>
+    <mesh name="left_forearm_0" class="left_left_hand" file="4d175854bbd3_forearm_0.obj"/>
+    <mesh name="left_forearm_1" class="left_left_hand" file="6ada902a47f6_forearm_1.obj"/>
+    <mesh name="left_forearm_collision" class="left_left_hand" file="38328466d521_forearm_collision.obj"/>
+    <mesh name="left_wrist" class="left_left_hand" file="fc5620e4d9ea_wrist.obj" scale="-0.001 0.001 0.001"/>
+    <mesh name="left_palm" class="left_left_hand" file="614cf65374fa_palm.obj" scale="-0.001 0.001 0.001"/>
+    <mesh name="left_f_knuckle" class="left_left_hand" file="e997543c6c63_f_knuckle.obj"/>
+    <mesh name="left_f_proximal" class="left_left_hand" file="ec7741fb5a9e_f_proximal.obj"/>
+    <mesh name="left_f_middle" class="left_left_hand" file="8e78001a2ff7_f_middle.obj"/>
+    <mesh name="left_f_distal_pst" class="left_left_hand" file="350fcd33bc8e_f_distal_pst.obj"/>
+    <mesh name="left_lf_metacarpal" class="left_left_hand" file="71d5317a6c0a_lf_metacarpal.obj" scale="-0.001 0.001 0.001"/>
+    <mesh name="left_th_proximal" class="left_left_hand" file="71ffd5329c80_th_proximal.obj"/>
+    <mesh name="left_th_middle" class="left_left_hand" file="a83bd4451f98_th_middle.obj"/>
+    <mesh name="left_th_distal_pst" class="left_left_hand" file="ca87b937114f_th_distal_pst.obj"/>
+    <mesh name="right_forearm_0" class="right_right_hand" file="4d175854bbd3_forearm_0.obj"/>
+    <mesh name="right_forearm_1" class="right_right_hand" file="6ada902a47f6_forearm_1.obj"/>
+    <mesh name="right_forearm_collision" class="right_right_hand" file="38328466d521_forearm_collision.obj"/>
+    <mesh name="right_wrist" class="right_right_hand" content_type="model/obj" file="fc5620e4d9ea_wrist.obj"/>
+    <mesh name="right_palm" class="right_right_hand" content_type="model/obj" file="614cf65374fa_palm.obj"/>
+    <mesh name="right_f_knuckle" class="right_right_hand" file="e997543c6c63_f_knuckle.obj"/>
+    <mesh name="right_f_proximal" class="right_right_hand" file="ec7741fb5a9e_f_proximal.obj"/>
+    <mesh name="right_f_middle" class="right_right_hand" file="8e78001a2ff7_f_middle.obj"/>
+    <mesh name="right_f_distal_pst" class="right_right_hand" file="350fcd33bc8e_f_distal_pst.obj"/>
+    <mesh name="right_lf_metacarpal" class="right_right_hand" content_type="model/obj" file="71d5317a6c0a_lf_metacarpal.obj"/>
+    <mesh name="right_th_proximal" class="right_right_hand" file="71ffd5329c80_th_proximal.obj"/>
+    <mesh name="right_th_middle" class="right_right_hand" file="a83bd4451f98_th_middle.obj"/>
+    <mesh name="right_th_distal_pst" class="right_right_hand" file="ca87b937114f_th_distal_pst.obj"/>
+    <mesh name="real_apple_visual_0" file="21bb37b2d162_visual_0.obj" inertia="convex"/>
+    <mesh name="real_apple_hull_0" file="30d609db27bc_hull_00.obj"/>
+    <mesh name="real_apple_hull_1" file="2487a9540bc8_hull_01.obj"/>
+    <mesh name="real_block_visual_0" file="b15f4a84174a_visual_0.obj" inertia="convex"/>
+    <mesh name="real_plate_visual_0" file="4196b1ee9021_visual_0.obj" inertia="convex"/>
+    <mesh name="real_plate_hull_0" file="dc04a44ae585_hull_00.obj"/>
+    <mesh name="real_plate_hull_1" file="1490af53e8e3_hull_01.obj"/>
+    <mesh name="real_plate_hull_2" file="21e2e255cc7c_hull_02.obj"/>
+    <mesh name="real_plate_hull_3" file="019bc9f4e8c0_hull_03.obj"/>
+    <mesh name="real_plate_hull_4" file="300ce792def5_hull_04.obj"/>
+    <mesh name="real_plate_hull_5" file="177f6cfe8fa9_hull_05.obj"/>
+    <mesh name="real_plate_hull_6" file="ffd9a76d48eb_hull_06.obj"/>
+    <mesh name="real_plate_hull_7" file="49cd2c12efde_hull_07.obj"/>
+    <mesh name="real_plate_hull_8" file="535942af4238_hull_08.obj"/>
+    <mesh name="real_plate_hull_9" file="6bb1009c2a6a_hull_09.obj"/>
+    <mesh name="real_plate_hull_10" file="f0c32c18e048_hull_10.obj"/>
+    <mesh name="real_plate_hull_11" file="60234cb18700_hull_11.obj"/>
+    <mesh name="real_plate_hull_12" file="c342559c5b66_hull_12.obj"/>
+    <mesh name="real_plate_hull_13" file="00546943f411_hull_13.obj"/>
+    <mesh name="real_plate_hull_14" file="b055138eff85_hull_14.obj"/>
+    <mesh name="real_plate_hull_15" file="97ef266d9979_hull_15.obj"/>
+    <mesh name="real_plate_hull_16" file="c8bf06865b4a_hull_16.obj"/>
+    <mesh name="real_plate_hull_17" file="c37972a21c37_hull_17.obj"/>
+    <mesh name="real_plate_hull_18" file="bd3b40efd7e9_hull_18.obj"/>
+    <mesh name="real_plate_hull_19" file="880e40d98288_hull_19.obj"/>
+    <mesh name="real_plate_hull_20" file="b47c8246fff5_hull_20.obj"/>
+    <mesh name="real_plate_hull_21" file="54d319ae4de8_hull_21.obj"/>
+    <mesh name="real_plate_hull_22" file="e22ad51fc7be_hull_22.obj"/>
+    <mesh name="real_plate_hull_23" file="d6e16d5f56d4_hull_23.obj"/>
+    <mesh name="real_plate_hull_24" file="071e2299f3eb_hull_24.obj"/>
+    <mesh name="real_plate_hull_25" file="bdd4c6099038_hull_25.obj"/>
+    <mesh name="real_plate_hull_26" file="fcb2971e4f62_hull_26.obj"/>
+    <mesh name="real_plate_hull_27" file="116593c77a9b_hull_27.obj"/>
+    <mesh name="real_plate_hull_28" file="59b0fc8a251e_hull_28.obj"/>
+    <mesh name="real_plate_hull_29" file="9d5e478af391_hull_29.obj"/>
+    <mesh name="real_plate_hull_30" file="2bc31e48f083_hull_30.obj"/>
+    <mesh name="real_plate_hull_31" file="bee0e6b98842_hull_31.obj"/>
+  </asset>
+
+  <worldbody>
+    <geom name="floor" size="0 0 0.05" pos="0 0 -0.1" type="plane" material="groundplane"/>
+    <geom name="worktop" size="0.46 0.58 0.025" pos="0.62 0 0.575" type="box" rgba="0.55 0.39 0.26 1"/>
+    <geom name="table_leg_0.23_-0.48" size="0.025 0.025 0.3375" pos="0.23 -0.48 0.2375" type="box" rgba="0.22 0.24 0.27 1"/>
+    <geom name="table_leg_0.23_0.48" size="0.025 0.025 0.3375" pos="0.23 0.48 0.2375" type="box" rgba="0.22 0.24 0.27 1"/>
+    <geom name="table_leg_1.01_-0.48" size="0.025 0.025 0.3375" pos="1.01 -0.48 0.2375" type="box" rgba="0.22 0.24 0.27 1"/>
+    <geom name="table_leg_1.01_0.48" size="0.025 0.025 0.3375" pos="1.01 0.48 0.2375" type="box" rgba="0.22 0.24 0.27 1"/>
+    <light pos="0 0 1"/>
+    <light pos="0.3 0 1.5" type="directional"/>
+    <body name="left_shoulder" pos="-0.12 0.25 1.02" gravcomp="1">
+      <joint name="left_shoulder_ball" type="ball" range="0 2.3" armature="0.01" damping="0.2" limited="true"/>
+      <geom size="0.03 0.14" pos="0 0 -0.14" type="capsule" rgba="0.65 0.68 0.72 1" density="450"/>
+      <body name="left_elbow" pos="0 0 -0.28" gravcomp="1">
+        <joint name="left_elbow_hinge" range="-2.6 -0.05" armature="0.005" damping="0.15" axis="0 1 0" limited="true"/>
+        <geom size="0.025 0.115" pos="0 0 -0.115" type="capsule" rgba="0.65 0.68 0.72 1" density="450"/>
+        <body name="left_wrist" pos="0 0 -0.26" quat="-0.0103247 0.707031 0.707031 -0.0103247" gravcomp="1">
+          <joint name="left_wrist_ball" type="ball" armature="0.003" damping="0.08" limited="false"/>
+          <geom size="0.018" rgba="0.2 0.24 0.29 1" density="900"/>
+          <site name="left_wrist_site" size="0.004"/>
+          <body name="left_lh_forearm" childclass="left_left_hand" gravcomp="1">
+            <inertial pos="0 0 0" mass="0.001" diaginertia="1e-06 1e-06 1e-06"/>
+            <body name="left_lh_wrist" gravcomp="1">
+              <inertial pos="0 0 0" quat="0.5 0.5 0.5 0.5" mass="0.001" diaginertia="1e-06 1e-06 1e-06"/>
+              <body name="left_lh_palm" pos="0 0 0.03" gravcomp="1">
+                <inertial pos="0 0 0.035" quat="0.707107 0 0 0.707107" mass="0.3" diaginertia="0.0005287 0.0003581 0.000191"/>
+                <geom class="left_plastic_visual" quat="1 0 0 0" material="left_black" mesh="left_palm"/>
+                <geom class="left_plastic_collision" size="0.031 0.0035 0.049" pos="-0.011 0.0085 0.038" type="box"/>
+                <geom class="left_plastic_collision" size="0.018 0.0085 0.049" pos="0.002 -0.0035 0.038" type="box"/>
+                <geom class="left_plastic_collision" size="0.013 0.0085 0.005" pos="-0.029 -0.0035 0.082" type="box"/>
+                <geom class="left_plastic_collision" size="0.013 0.007 0.009" pos="-0.0265 -0.001 0.07" quat="0.987241 0.0990545 0.0124467 -0.124052" type="box"/>
+                <geom class="left_plastic_collision" size="0.0105 0.0135 0.0112" pos="-0.0315 -0.0085 0.001" type="box"/>
+                <geom class="left_plastic_collision" size="0.011 0.0025 0.015" pos="-0.0125 -0.015 0.004" quat="-0.971338 0 0 -0.237703" type="box"/>
+                <geom class="left_plastic_collision" size="0.009 0.012 0.002" pos="-0.011 0 0.089" type="box"/>
+                <geom class="left_plastic_collision" size="0.01 0.012 0.02" pos="0.03 0 0.009" type="box"/>
+                <body name="left_lh_ffknuckle" pos="-0.033 0 0.095" gravcomp="1">
+                  <inertial pos="0 0 0" quat="0.5 0.5 -0.5 0.5" mass="0.008" diaginertia="3.2e-07 2.6e-07 2.6e-07"/>
+                  <joint name="left_lh_FFJ4" class="left_knuckle" axis="0 1 0"/>
+                  <geom class="left_plastic_visual" pos="0 0 0.0005" material="left_metallic" mesh="left_f_knuckle"/>
+                  <geom class="left_plastic_collision" size="0.009 0.009" quat="0.707107 0 0.707107 0" type="cylinder"/>
+                  <body name="left_lh_ffproximal" gravcomp="1">
+                    <inertial pos="0 0 0.0225" quat="0.707107 0 0 0.707107" mass="0.03" diaginertia="1e-05 9.8e-06 1.8e-06"/>
+                    <joint name="left_lh_FFJ3" class="left_proximal"/>
+                    <geom class="left_plastic_visual" quat="1 0 0 0" material="left_black" mesh="left_f_proximal"/>
+                    <geom class="left_plastic_collision" size="0.009 0.02" pos="0 0 0.025" type="capsule"/>
+                    <body name="left_lh_ffmiddle" pos="0 0 0.045" gravcomp="1">
+                      <inertial pos="0 0 0.0125" quat="0.707107 0 0 0.707107" mass="0.017" diaginertia="2.7e-06 2.6e-06 8.7e-07"/>
+                      <joint name="left_lh_FFJ2" class="left_middle_distal"/>
+                      <geom class="left_plastic_visual" quat="1 0 0 0" material="left_black" mesh="left_f_middle"/>
+                      <geom class="left_plastic_collision" size="0.009 0.0125" pos="0 0 0.0125" type="capsule"/>
+                      <body name="left_lh_ffdistal" pos="0 0 0.025" gravcomp="1">
+                        <inertial pos="0 0 0.0130769" quat="0.707107 0 0 0.707107" mass="0.013" diaginertia="1.28092e-06 1.12092e-06 5.3e-07"/>
+                        <joint name="left_lh_FFJ1" class="left_middle_distal"/>
+                        <geom class="left_plastic_visual" quat="1 0 0 0" material="left_black" mesh="left_f_distal_pst"/>
+                        <geom class="left_plastic_collision" quat="1 0 0 0" type="mesh" mesh="left_f_distal_pst"/>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+                <body name="left_lh_mfknuckle" pos="-0.011 0 0.099" gravcomp="1">
+                  <inertial pos="0 0 0" quat="0.5 0.5 -0.5 0.5" mass="0.008" diaginertia="3.2e-07 2.6e-07 2.6e-07"/>
+                  <joint name="left_lh_MFJ4" class="left_knuckle" axis="0 1 0"/>
+                  <geom class="left_plastic_visual" pos="0 0 0.0005" material="left_metallic" mesh="left_f_knuckle"/>
+                  <geom class="left_plastic_collision" size="0.009 0.009" quat="0.707107 0 0.707107 0" type="cylinder"/>
+                  <body name="left_lh_mfproximal" gravcomp="1">
+                    <inertial pos="0 0 0.0225" quat="0.707107 0 0 0.707107" mass="0.03" diaginertia="1e-05 9.8e-06 1.8e-06"/>
+                    <joint name="left_lh_MFJ3" class="left_proximal"/>
+                    <geom class="left_plastic_visual" quat="1 0 0 0" material="left_black" mesh="left_f_proximal"/>
+                    <geom class="left_plastic_collision" size="0.009 0.02" pos="0 0 0.025" type="capsule"/>
+                    <body name="left_lh_mfmiddle" pos="0 0 0.045" gravcomp="1">
+                      <inertial pos="0 0 0.0125" quat="0.707107 0 0 0.707107" mass="0.017" diaginertia="2.7e-06 2.6e-06 8.7e-07"/>
+                      <joint name="left_lh_MFJ2" class="left_middle_distal"/>
+                      <geom class="left_plastic_visual" quat="1 0 0 0" material="left_black" mesh="left_f_middle"/>
+                      <geom class="left_plastic_collision" size="0.009 0.0125" pos="0 0 0.0125" type="capsule"/>
+                      <body name="left_lh_mfdistal" pos="0 0 0.025" gravcomp="1">
+                        <inertial pos="0 0 0.0130769" quat="0.707107 0 0 0.707107" mass="0.013" diaginertia="1.28092e-06 1.12092e-06 5.3e-07"/>
+                        <joint name="left_lh_MFJ1" class="left_middle_distal"/>
+                        <geom class="left_plastic_visual" quat="1 0 0 0" material="left_black" mesh="left_f_distal_pst"/>
+                        <geom class="left_plastic_collision" quat="1 0 0 0" type="mesh" mesh="left_f_distal_pst"/>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+                <body name="left_lh_rfknuckle" pos="0.011 0 0.095" gravcomp="1">
+                  <inertial pos="0 0 0" quat="0.5 0.5 -0.5 0.5" mass="0.008" diaginertia="3.2e-07 2.6e-07 2.6e-07"/>
+                  <joint name="left_lh_RFJ4" class="left_knuckle"/>
+                  <geom class="left_plastic_visual" pos="0 0 0.0005" material="left_metallic" mesh="left_f_knuckle"/>
+                  <geom class="left_plastic_collision" size="0.009 0.009" quat="0.707107 0 0.707107 0" type="cylinder"/>
+                  <body name="left_lh_rfproximal" gravcomp="1">
+                    <inertial pos="0 0 0.0225" quat="0.707107 0 0 0.707107" mass="0.03" diaginertia="1e-05 9.8e-06 1.8e-06"/>
+                    <joint name="left_lh_RFJ3" class="left_proximal"/>
+                    <geom class="left_plastic_visual" quat="1 0 0 0" material="left_black" mesh="left_f_proximal"/>
+                    <geom class="left_plastic_collision" size="0.009 0.02" pos="0 0 0.025" type="capsule"/>
+                    <body name="left_lh_rfmiddle" pos="0 0 0.045" gravcomp="1">
+                      <inertial pos="0 0 0.0125" quat="0.707107 0 0 0.707107" mass="0.017" diaginertia="2.7e-06 2.6e-06 8.7e-07"/>
+                      <joint name="left_lh_RFJ2" class="left_middle_distal"/>
+                      <geom class="left_plastic_visual" quat="1 0 0 0" material="left_black" mesh="left_f_middle"/>
+                      <geom class="left_plastic_collision" size="0.009 0.0125" pos="0 0 0.0125" type="capsule"/>
+                      <body name="left_lh_rfdistal" pos="0 0 0.025" gravcomp="1">
+                        <inertial pos="0 0 0.0130769" quat="0.707107 0 0 0.707107" mass="0.013" diaginertia="1.28092e-06 1.12092e-06 5.3e-07"/>
+                        <joint name="left_lh_RFJ1" class="left_middle_distal"/>
+                        <geom class="left_plastic_visual" quat="1 0 0 0" material="left_black" mesh="left_f_distal_pst"/>
+                        <geom class="left_plastic_collision" quat="1 0 0 0" type="mesh" mesh="left_f_distal_pst"/>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+                <body name="left_lh_lfmetacarpal" pos="0.033 0 0.02071" gravcomp="1">
+                  <inertial pos="0 0 0.04" quat="0.707107 0 0 0.707107" mass="0.03" diaginertia="1.638e-05 1.45e-05 4.272e-06"/>
+                  <joint name="left_lh_LFJ5" class="left_metacarpal" axis="0.573576 0 -0.819152"/>
+                  <geom class="left_plastic_visual" quat="1 0 0 0" material="left_black" mesh="left_lf_metacarpal"/>
+                  <geom class="left_plastic_collision" size="0.011 0.012 0.025" pos="-0.002 0 0.033" type="box"/>
+                  <body name="left_lh_lfknuckle" pos="0 0 0.06579" gravcomp="1">
+                    <inertial pos="0 0 0" quat="0.5 0.5 -0.5 0.5" mass="0.008" diaginertia="3.2e-07 2.6e-07 2.6e-07"/>
+                    <joint name="left_lh_LFJ4" class="left_knuckle"/>
+                    <geom class="left_plastic_visual" pos="0 0 0.0005" material="left_metallic" mesh="left_f_knuckle"/>
+                    <geom class="left_plastic_collision" size="0.009 0.009" quat="0.707107 0 0.707107 0" type="cylinder"/>
+                    <body name="left_lh_lfproximal" gravcomp="1">
+                      <inertial pos="0 0 0.0225" quat="0.707107 0 0 0.707107" mass="0.03" diaginertia="1e-05 9.8e-06 1.8e-06"/>
+                      <joint name="left_lh_LFJ3" class="left_proximal"/>
+                      <geom class="left_plastic_visual" quat="1 0 0 0" material="left_black" mesh="left_f_proximal"/>
+                      <geom class="left_plastic_collision" size="0.009 0.02" pos="0 0 0.025" type="capsule"/>
+                      <body name="left_lh_lfmiddle" pos="0 0 0.045" gravcomp="1">
+                        <inertial pos="0 0 0.0125" quat="0.707107 0 0 0.707107" mass="0.017" diaginertia="2.7e-06 2.6e-06 8.7e-07"/>
+                        <joint name="left_lh_LFJ2" class="left_middle_distal"/>
+                        <geom class="left_plastic_visual" quat="1 0 0 0" material="left_black" mesh="left_f_middle"/>
+                        <geom class="left_plastic_collision" size="0.009 0.0125" pos="0 0 0.0125" type="capsule"/>
+                        <body name="left_lh_lfdistal" pos="0 0 0.025" gravcomp="1">
+                          <inertial pos="0 0 0.0130769" quat="0.707107 0 0 0.707107" mass="0.013" diaginertia="1.28092e-06 1.12092e-06 5.3e-07"/>
+                          <joint name="left_lh_LFJ1" class="left_middle_distal"/>
+                          <geom class="left_plastic_visual" quat="1 0 0 0" material="left_black" mesh="left_f_distal_pst"/>
+                          <geom class="left_plastic_collision" quat="1 0 0 0" type="mesh" mesh="left_f_distal_pst"/>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+                <body name="left_lh_thbase" pos="-0.034 -0.00858 0.029" quat="0 -0.382683 0 0.92388" gravcomp="1">
+                  <inertial pos="0 0 0" mass="0.01" diaginertia="1.6e-07 1.6e-07 1.6e-07"/>
+                  <joint name="left_lh_THJ5" class="left_thbase"/>
+                  <geom class="left_plastic_collision" size="0.013"/>
+                  <body name="left_lh_thproximal" gravcomp="1">
+                    <inertial pos="0 0 0.019" mass="0.04" diaginertia="1.36e-05 1.36e-05 3.13e-06"/>
+                    <joint name="left_lh_THJ4" class="left_thproximal"/>
+                    <geom class="left_plastic_visual" material="left_black" mesh="left_th_proximal"/>
+                    <geom class="left_plastic_collision" size="0.0105 0.009" pos="0 0 0.02" type="capsule"/>
+                    <body name="left_lh_thhub" pos="0 0 0.038" gravcomp="1">
+                      <inertial pos="0 0 0" mass="0.005" diaginertia="1e-06 1e-06 3e-07"/>
+                      <joint name="left_lh_THJ3" class="left_thhub"/>
+                      <geom class="left_plastic_collision" size="0.011"/>
+                      <body name="left_lh_thmiddle" gravcomp="1">
+                        <inertial pos="0 0 0.016" mass="0.02" diaginertia="5.1e-06 5.1e-06 1.21e-06"/>
+                        <joint name="left_lh_THJ2" class="left_thmiddle"/>
+                        <geom class="left_plastic_visual" material="left_black" mesh="left_th_middle"/>
+                        <geom class="left_plastic_collision" size="0.009 0.009" pos="0 0 0.012" type="capsule"/>
+                        <geom class="left_plastic_collision" size="0.01" pos="0 0 0.03"/>
+                        <body name="left_lh_thdistal" pos="0 0 0.032" quat="0.707107 0 0 -0.707107" gravcomp="1">
+                          <inertial pos="0 0 0.0145588" quat="0.707107 0 0 0.707107" mass="0.017" diaginertia="2.37794e-06 2.27794e-06 1e-06"/>
+                          <joint name="left_lh_THJ1" class="left_thdistal"/>
+                          <geom class="left_plastic_visual" quat="1 0 0 0" material="left_black" mesh="left_th_distal_pst"/>
+                          <geom class="left_plastic_collision" quat="1 0 0 0" type="mesh" mesh="left_th_distal_pst"/>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+    <body name="left_goal" mocap="true">
+      <geom size="0.009" contype="0" conaffinity="0" rgba="0.15 0.9 0.55 0.35"/>
+    </body>
+    <body name="right_shoulder" pos="-0.12 -0.25 1.02" gravcomp="1">
+      <joint name="right_shoulder_ball" type="ball" range="0 2.3" armature="0.01" damping="0.2" limited="true"/>
+      <geom size="0.03 0.14" pos="0 0 -0.14" type="capsule" rgba="0.65 0.68 0.72 1" density="450"/>
+      <body name="right_elbow" pos="0 0 -0.28" gravcomp="1">
+        <joint name="right_elbow_hinge" range="-2.6 -0.05" armature="0.005" damping="0.15" axis="0 1 0" limited="true"/>
+        <geom size="0.025 0.115" pos="0 0 -0.115" type="capsule" rgba="0.65 0.68 0.72 1" density="450"/>
+        <body name="right_wrist" pos="0 0 -0.26" quat="-0.0103247 0.707031 0.707031 -0.0103247" gravcomp="1">
+          <joint name="right_wrist_ball" type="ball" armature="0.003" damping="0.08" limited="false"/>
+          <geom size="0.018" rgba="0.2 0.24 0.29 1" density="900"/>
+          <site name="right_wrist_site" size="0.004"/>
+          <body name="right_rh_forearm" childclass="right_right_hand" gravcomp="1">
+            <inertial pos="0 0 0" mass="0.001" diaginertia="1e-06 1e-06 1e-06"/>
+            <body name="right_rh_wrist" gravcomp="1">
+              <inertial pos="0 0 0" quat="0.5 0.5 0.5 0.5" mass="0.001" diaginertia="1e-06 1e-06 1e-06"/>
+              <body name="right_rh_palm" pos="0 0 0.03" gravcomp="1">
+                <inertial pos="0 0 0.035" quat="0.707107 0 0 0.707107" mass="0.3" diaginertia="0.0005287 0.0003581 0.000191"/>
+                <geom class="right_plastic_visual" quat="1 0 0 0" material="right_black" mesh="right_palm"/>
+                <geom class="right_plastic_collision" size="0.031 0.0035 0.049" pos="0.011 0.0085 0.038" type="box"/>
+                <geom class="right_plastic_collision" size="0.018 0.0085 0.049" pos="-0.002 -0.0035 0.038" type="box"/>
+                <geom class="right_plastic_collision" size="0.013 0.0085 0.005" pos="0.029 -0.0035 0.082" type="box"/>
+                <geom class="right_plastic_collision" size="0.013 0.007 0.009" pos="0.0265 -0.001 0.07" quat="0.987241 0.0990545 0.0124467 0.124052" type="box"/>
+                <geom class="right_plastic_collision" size="0.0105 0.0135 0.012" pos="0.0315 -0.0085 0.001" type="box"/>
+                <geom class="right_plastic_collision" size="0.011 0.0025 0.015" pos="0.0125 -0.015 0.004" quat="0.971338 0 0 -0.237703" type="box"/>
+                <geom class="right_plastic_collision" size="0.009 0.012 0.002" pos="0.011 0 0.089" type="box"/>
+                <geom class="right_plastic_collision" size="0.01 0.012 0.02" pos="-0.03 0 0.009" type="box"/>
+                <site name="right_grasp_site" pos="0 -0.035 0.09" group="4"/>
+                <body name="right_rh_ffknuckle" pos="0.033 0 0.095" gravcomp="1">
+                  <inertial pos="0 0 0" quat="0.5 0.5 -0.5 0.5" mass="0.008" diaginertia="3.2e-07 2.6e-07 2.6e-07"/>
+                  <joint name="right_rh_FFJ4" class="right_knuckle"/>
+                  <geom class="right_plastic_visual" pos="0 0 0.0005" material="right_metallic" mesh="right_f_knuckle"/>
+                  <geom class="right_plastic_collision" size="0.009 0.009" quat="0.707107 0 0.707107 0" type="cylinder"/>
+                  <body name="right_rh_ffproximal" gravcomp="1">
+                    <inertial pos="0 0 0.0225" quat="0.707107 0 0 0.707107" mass="0.03" diaginertia="1e-05 9.8e-06 1.8e-06"/>
+                    <joint name="right_rh_FFJ3" class="right_proximal"/>
+                    <geom class="right_plastic_visual" quat="1 0 0 0" material="right_black" mesh="right_f_proximal"/>
+                    <geom class="right_plastic_collision" size="0.009 0.02" pos="0 0 0.025" type="capsule"/>
+                    <body name="right_rh_ffmiddle" pos="0 0 0.045" gravcomp="1">
+                      <inertial pos="0 0 0.0125" quat="0.707107 0 0 0.707107" mass="0.017" diaginertia="2.7e-06 2.6e-06 8.7e-07"/>
+                      <joint name="right_rh_FFJ2" class="right_middle_distal"/>
+                      <geom class="right_plastic_visual" quat="1 0 0 0" material="right_black" mesh="right_f_middle"/>
+                      <geom class="right_plastic_collision" size="0.009 0.0125" pos="0 0 0.0125" type="capsule"/>
+                      <body name="right_rh_ffdistal" pos="0 0 0.025" gravcomp="1">
+                        <inertial pos="0 0 0.0130769" quat="0.707107 0 0 0.707107" mass="0.013" diaginertia="1.28092e-06 1.12092e-06 5.3e-07"/>
+                        <joint name="right_rh_FFJ1" class="right_middle_distal"/>
+                        <geom class="right_plastic_visual" quat="1 0 0 0" material="right_black" mesh="right_f_distal_pst"/>
+                        <geom class="right_plastic_collision" quat="1 0 0 0" type="mesh" mesh="right_f_distal_pst"/>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+                <body name="right_rh_mfknuckle" pos="0.011 0 0.099" gravcomp="1">
+                  <inertial pos="0 0 0" quat="0.5 0.5 -0.5 0.5" mass="0.008" diaginertia="3.2e-07 2.6e-07 2.6e-07"/>
+                  <joint name="right_rh_MFJ4" class="right_knuckle"/>
+                  <geom class="right_plastic_visual" pos="0 0 0.0005" material="right_metallic" mesh="right_f_knuckle"/>
+                  <geom class="right_plastic_collision" size="0.009 0.009" quat="0.707107 0 0.707107 0" type="cylinder"/>
+                  <body name="right_rh_mfproximal" gravcomp="1">
+                    <inertial pos="0 0 0.0225" quat="0.707107 0 0 0.707107" mass="0.03" diaginertia="1e-05 9.8e-06 1.8e-06"/>
+                    <joint name="right_rh_MFJ3" class="right_proximal"/>
+                    <geom class="right_plastic_visual" quat="1 0 0 0" material="right_black" mesh="right_f_proximal"/>
+                    <geom class="right_plastic_collision" size="0.009 0.02" pos="0 0 0.025" type="capsule"/>
+                    <body name="right_rh_mfmiddle" pos="0 0 0.045" gravcomp="1">
+                      <inertial pos="0 0 0.0125" quat="0.707107 0 0 0.707107" mass="0.017" diaginertia="2.7e-06 2.6e-06 8.7e-07"/>
+                      <joint name="right_rh_MFJ2" class="right_middle_distal"/>
+                      <geom class="right_plastic_visual" quat="1 0 0 0" material="right_black" mesh="right_f_middle"/>
+                      <geom class="right_plastic_collision" size="0.009 0.0125" pos="0 0 0.0125" type="capsule"/>
+                      <body name="right_rh_mfdistal" pos="0 0 0.025" gravcomp="1">
+                        <inertial pos="0 0 0.0130769" quat="0.707107 0 0 0.707107" mass="0.013" diaginertia="1.28092e-06 1.12092e-06 5.3e-07"/>
+                        <joint name="right_rh_MFJ1" class="right_middle_distal"/>
+                        <geom class="right_plastic_visual" quat="1 0 0 0" material="right_black" mesh="right_f_distal_pst"/>
+                        <geom class="right_plastic_collision" quat="1 0 0 0" type="mesh" mesh="right_f_distal_pst"/>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+                <body name="right_rh_rfknuckle" pos="-0.011 0 0.095" gravcomp="1">
+                  <inertial pos="0 0 0" quat="0.5 0.5 -0.5 0.5" mass="0.008" diaginertia="3.2e-07 2.6e-07 2.6e-07"/>
+                  <joint name="right_rh_RFJ4" class="right_knuckle" axis="0 1 0"/>
+                  <geom class="right_plastic_visual" pos="0 0 0.0005" material="right_metallic" mesh="right_f_knuckle"/>
+                  <geom class="right_plastic_collision" size="0.009 0.009" quat="0.707107 0 0.707107 0" type="cylinder"/>
+                  <body name="right_rh_rfproximal" gravcomp="1">
+                    <inertial pos="0 0 0.0225" quat="0.707107 0 0 0.707107" mass="0.03" diaginertia="1e-05 9.8e-06 1.8e-06"/>
+                    <joint name="right_rh_RFJ3" class="right_proximal"/>
+                    <geom class="right_plastic_visual" quat="1 0 0 0" material="right_black" mesh="right_f_proximal"/>
+                    <geom class="right_plastic_collision" size="0.009 0.02" pos="0 0 0.025" type="capsule"/>
+                    <body name="right_rh_rfmiddle" pos="0 0 0.045" gravcomp="1">
+                      <inertial pos="0 0 0.0125" quat="0.707107 0 0 0.707107" mass="0.017" diaginertia="2.7e-06 2.6e-06 8.7e-07"/>
+                      <joint name="right_rh_RFJ2" class="right_middle_distal"/>
+                      <geom class="right_plastic_visual" quat="1 0 0 0" material="right_black" mesh="right_f_middle"/>
+                      <geom class="right_plastic_collision" size="0.009 0.0125" pos="0 0 0.0125" type="capsule"/>
+                      <body name="right_rh_rfdistal" pos="0 0 0.025" gravcomp="1">
+                        <inertial pos="0 0 0.0130769" quat="0.707107 0 0 0.707107" mass="0.013" diaginertia="1.28092e-06 1.12092e-06 5.3e-07"/>
+                        <joint name="right_rh_RFJ1" class="right_middle_distal"/>
+                        <geom class="right_plastic_visual" quat="1 0 0 0" material="right_black" mesh="right_f_distal_pst"/>
+                        <geom class="right_plastic_collision" quat="1 0 0 0" type="mesh" mesh="right_f_distal_pst"/>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+                <body name="right_rh_lfmetacarpal" pos="-0.033 0 0.02071" gravcomp="1">
+                  <inertial pos="0 0 0.04" quat="0.707107 0 0 0.707107" mass="0.03" diaginertia="1.638e-05 1.45e-05 4.272e-06"/>
+                  <joint name="right_rh_LFJ5" class="right_metacarpal" axis="0.573576 0 0.819152"/>
+                  <geom class="right_plastic_visual" quat="1 0 0 0" material="right_black" mesh="right_lf_metacarpal"/>
+                  <geom class="right_plastic_collision" size="0.011 0.012 0.025" pos="0.002 0 0.033" type="box"/>
+                  <body name="right_rh_lfknuckle" pos="0 0 0.06579" gravcomp="1">
+                    <inertial pos="0 0 0" quat="0.5 0.5 -0.5 0.5" mass="0.008" diaginertia="3.2e-07 2.6e-07 2.6e-07"/>
+                    <joint name="right_rh_LFJ4" class="right_knuckle" axis="0 1 0"/>
+                    <geom class="right_plastic_visual" pos="0 0 0.0005" material="right_metallic" mesh="right_f_knuckle"/>
+                    <geom class="right_plastic_collision" size="0.009 0.009" quat="0.707107 0 0.707107 0" type="cylinder"/>
+                    <body name="right_rh_lfproximal" gravcomp="1">
+                      <inertial pos="0 0 0.0225" quat="0.707107 0 0 0.707107" mass="0.03" diaginertia="1e-05 9.8e-06 1.8e-06"/>
+                      <joint name="right_rh_LFJ3" class="right_proximal"/>
+                      <geom class="right_plastic_visual" quat="1 0 0 0" material="right_black" mesh="right_f_proximal"/>
+                      <geom class="right_plastic_collision" size="0.009 0.02" pos="0 0 0.025" type="capsule"/>
+                      <body name="right_rh_lfmiddle" pos="0 0 0.045" gravcomp="1">
+                        <inertial pos="0 0 0.0125" quat="0.707107 0 0 0.707107" mass="0.017" diaginertia="2.7e-06 2.6e-06 8.7e-07"/>
+                        <joint name="right_rh_LFJ2" class="right_middle_distal"/>
+                        <geom class="right_plastic_visual" quat="1 0 0 0" material="right_black" mesh="right_f_middle"/>
+                        <geom class="right_plastic_collision" size="0.009 0.0125" pos="0 0 0.0125" type="capsule"/>
+                        <body name="right_rh_lfdistal" pos="0 0 0.025" gravcomp="1">
+                          <inertial pos="0 0 0.0130769" quat="0.707107 0 0 0.707107" mass="0.013" diaginertia="1.28092e-06 1.12092e-06 5.3e-07"/>
+                          <joint name="right_rh_LFJ1" class="right_middle_distal"/>
+                          <geom class="right_plastic_visual" quat="1 0 0 0" material="right_black" mesh="right_f_distal_pst"/>
+                          <geom class="right_plastic_collision" quat="1 0 0 0" type="mesh" mesh="right_f_distal_pst"/>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+                <body name="right_rh_thbase" pos="0.034 -0.00858 0.029" quat="0.92388 0 0.382683 0" gravcomp="1">
+                  <inertial pos="0 0 0" mass="0.01" diaginertia="1.6e-07 1.6e-07 1.6e-07"/>
+                  <joint name="right_rh_THJ5" class="right_thbase"/>
+                  <geom class="right_plastic_collision" size="0.013"/>
+                  <body name="right_rh_thproximal" gravcomp="1">
+                    <inertial pos="0 0 0.019" mass="0.04" diaginertia="1.36e-05 1.36e-05 3.13e-06"/>
+                    <joint name="right_rh_THJ4" class="right_thproximal"/>
+                    <geom class="right_plastic_visual" material="right_black" mesh="right_th_proximal"/>
+                    <geom class="right_plastic_collision" size="0.0105 0.009" pos="0 0 0.02" type="capsule"/>
+                    <body name="right_rh_thhub" pos="0 0 0.038" gravcomp="1">
+                      <inertial pos="0 0 0" mass="0.005" diaginertia="1e-06 1e-06 3e-07"/>
+                      <joint name="right_rh_THJ3" class="right_thhub"/>
+                      <geom class="right_plastic_collision" size="0.011"/>
+                      <body name="right_rh_thmiddle" gravcomp="1">
+                        <inertial pos="0 0 0.016" mass="0.02" diaginertia="5.1e-06 5.1e-06 1.21e-06"/>
+                        <joint name="right_rh_THJ2" class="right_thmiddle"/>
+                        <geom class="right_plastic_visual" material="right_black" mesh="right_th_middle"/>
+                        <geom class="right_plastic_collision" size="0.009 0.009" pos="0 0 0.012" type="capsule"/>
+                        <geom class="right_plastic_collision" size="0.01" pos="0 0 0.03"/>
+                        <body name="right_rh_thdistal" pos="0 0 0.032" quat="0.707107 0 0 -0.707107" gravcomp="1">
+                          <inertial pos="0 0 0.0145588" quat="0.707107 0 0 0.707107" mass="0.017" diaginertia="2.37794e-06 2.27794e-06 1e-06"/>
+                          <joint name="right_rh_THJ1" class="right_thdistal"/>
+                          <geom class="right_plastic_visual" quat="1 0 0 0" material="right_black" mesh="right_th_distal_pst"/>
+                          <geom class="right_plastic_collision" quat="1 0 0 0" type="mesh" mesh="right_th_distal_pst"/>
+                        </body>
+                      </body>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+    <body name="right_goal" mocap="true">
+      <geom size="0.009" contype="0" conaffinity="0" rgba="0.15 0.9 0.55 0.35"/>
+    </body>
+    <body name="tray" pos="0.3 -0.09 0.6">
+      <geom name="tray_base" size="0.1 0.075 0.006" pos="0 0 0.006" type="box" friction="1 0.01 0.001" rgba="0.22 0.55 0.58 1"/>
+      <geom name="tray_rim_0_-1" size="0.005 0.075 0.016" pos="-0.1 0 0.022" type="box" rgba="0.17 0.43 0.47 1"/>
+      <geom name="tray_rim_0_1" size="0.005 0.075 0.016" pos="0.1 0 0.022" type="box" rgba="0.17 0.43 0.47 1"/>
+      <geom name="tray_rim_1_-1" size="0.1 0.005 0.016" pos="0 -0.075 0.022" type="box" rgba="0.17 0.43 0.47 1"/>
+      <geom name="tray_rim_1_1" size="0.1 0.005 0.016" pos="0 0.075 0.022" type="box" rgba="0.17 0.43 0.47 1"/>
+    </body>
+    <body name="cup" pos="0.3 -0.27 0.657">
+      <joint name="cup_free" type="free"/>
+      <geom name="cup_bottom" size="0.034 0.006" pos="0 0 -0.051" type="cylinder" condim="4" friction="1 0.005 0.001" rgba="0.9 0.65 0.22 1" mass="0.06"/>
+      <geom name="cup_wall_0" size="0.003 0.00442352 0.051" pos="0.032 0 0" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_1" size="0.003 0.00442352 0.051" pos="0.0309096 0.00828221 0" quat="0.991445 0 0 0.130526" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_2" size="0.003 0.00442352 0.051" pos="0.0277128 0.016 0" quat="0.965926 0 0 0.258819" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_3" size="0.003 0.00442352 0.051" pos="0.0226274 0.0226274 0" quat="0.92388 0 0 0.382683" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_4" size="0.003 0.00442352 0.051" pos="0.016 0.0277128 0" quat="0.866025 0 0 0.5" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_5" size="0.003 0.00442352 0.051" pos="0.00828221 0.0309096 0" quat="0.793353 0 0 0.608761" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_6" size="0.003 0.00442352 0.051" pos="0 0.032 0" quat="0.707107 0 0 0.707107" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_7" size="0.003 0.00442352 0.051" pos="-0.00828221 0.0309096 0" quat="0.608761 0 0 0.793353" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_8" size="0.003 0.00442352 0.051" pos="-0.016 0.0277128 0" quat="0.5 0 0 0.866025" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_9" size="0.003 0.00442352 0.051" pos="-0.0226274 0.0226274 0" quat="0.382683 0 0 0.92388" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_10" size="0.003 0.00442352 0.051" pos="-0.0277128 0.016 0" quat="0.258819 0 0 0.965926" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_11" size="0.003 0.00442352 0.051" pos="-0.0309096 0.00828221 0" quat="0.130526 0 0 0.991445" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_12" size="0.003 0.00442352 0.051" pos="-0.032 0 0" quat="0 0 0 1" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_13" size="0.003 0.00442352 0.051" pos="-0.0309096 -0.00828221 0" quat="-0.130526 0 0 0.991445" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_14" size="0.003 0.00442352 0.051" pos="-0.0277128 -0.016 0" quat="-0.258819 0 0 0.965926" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_15" size="0.003 0.00442352 0.051" pos="-0.0226274 -0.0226274 0" quat="-0.382683 0 0 0.92388" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_16" size="0.003 0.00442352 0.051" pos="-0.016 -0.0277128 0" quat="-0.5 0 0 0.866025" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_17" size="0.003 0.00442352 0.051" pos="-0.00828221 -0.0309096 0" quat="-0.608761 0 0 0.793353" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_18" size="0.003 0.00442352 0.051" pos="0 -0.032 0" quat="-0.707107 0 0 0.707107" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_19" size="0.003 0.00442352 0.051" pos="0.00828221 -0.0309096 0" quat="-0.793353 0 0 0.608761" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_20" size="0.003 0.00442352 0.051" pos="0.016 -0.0277128 0" quat="-0.866025 0 0 0.5" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_21" size="0.003 0.00442352 0.051" pos="0.0226274 -0.0226274 0" quat="-0.92388 0 0 0.382683" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_22" size="0.003 0.00442352 0.051" pos="0.0277128 -0.016 0" quat="-0.965926 0 0 0.258819" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_wall_23" size="0.003 0.00442352 0.051" pos="0.0309096 -0.00828221 0" quat="-0.991445 0 0 0.130526" type="box" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.005"/>
+      <geom name="cup_handle_0" size="0.005 0.0145" pos="0.0465 0 0.032" quat="0.707107 0 -0.707107 0" type="capsule" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.01"/>
+      <geom name="cup_handle_1" size="0.005 0.0295" pos="0.061 0 0.0025" type="capsule" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.01"/>
+      <geom name="cup_handle_2" size="0.005 0.0145" pos="0.0465 0 -0.027" quat="0.707107 0 0.707107 0" type="capsule" condim="4" friction="1 0.005 0.001" rgba="0.95 0.72 0.28 1" mass="0.01"/>
+    </body>
+    <body name="real_apple" pos="0.24 0.04 0.635945">
+      <joint name="real_apple_free" type="free"/>
+      <geom name="real_apple_visual_0" pos="0 0 -0.0359445" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" rgba="1 1 1 1" mass="0" material="real_apple_visual_0_material" mesh="real_apple_visual_0"/>
+      <geom name="real_apple_hull_0" pos="0 0 -0.0359445" type="mesh" condim="6" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0801021" mesh="real_apple_hull_0"/>
+      <geom name="real_apple_hull_1" pos="0 0 -0.0359445" type="mesh" condim="6" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0698979" mesh="real_apple_hull_1"/>
+    </body>
+    <body name="real_block" pos="0.3 0.27 0.624938">
+      <joint name="real_block_free" type="free"/>
+      <geom name="real_block_visual_0" pos="0 0 -0.024938" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" rgba="1 1 1 1" mass="0" material="real_block_visual_0_material" mesh="real_block_visual_0"/>
+      <geom name="real_block_box_0" size="0.025 0.0249009 0.0249381" pos="0 0 1.22198e-07" type="box" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.05"/>
+    </body>
+    <body name="real_plate" pos="0.23 0.18 0.607164">
+      <joint name="real_plate_free" type="free"/>
+      <geom name="real_plate_visual_0" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="2" rgba="1 1 1 1" mass="0" material="real_plate_visual_0_material" mesh="real_plate_visual_0"/>
+      <geom name="real_plate_hull_0" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0265498" mesh="real_plate_hull_0"/>
+      <geom name="real_plate_hull_1" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0410692" mesh="real_plate_hull_1"/>
+      <geom name="real_plate_hull_2" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0193537" mesh="real_plate_hull_2"/>
+      <geom name="real_plate_hull_3" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.00417105" mesh="real_plate_hull_3"/>
+      <geom name="real_plate_hull_4" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0130833" mesh="real_plate_hull_4"/>
+      <geom name="real_plate_hull_5" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.00980687" mesh="real_plate_hull_5"/>
+      <geom name="real_plate_hull_6" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0129391" mesh="real_plate_hull_6"/>
+      <geom name="real_plate_hull_7" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0239067" mesh="real_plate_hull_7"/>
+      <geom name="real_plate_hull_8" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0220898" mesh="real_plate_hull_8"/>
+      <geom name="real_plate_hull_9" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.00491553" mesh="real_plate_hull_9"/>
+      <geom name="real_plate_hull_10" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.00916522" mesh="real_plate_hull_10"/>
+      <geom name="real_plate_hull_11" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0277362" mesh="real_plate_hull_11"/>
+      <geom name="real_plate_hull_12" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0265463" mesh="real_plate_hull_12"/>
+      <geom name="real_plate_hull_13" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.000762358" mesh="real_plate_hull_13"/>
+      <geom name="real_plate_hull_14" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0123097" mesh="real_plate_hull_14"/>
+      <geom name="real_plate_hull_15" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0169876" mesh="real_plate_hull_15"/>
+      <geom name="real_plate_hull_16" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0292909" mesh="real_plate_hull_16"/>
+      <geom name="real_plate_hull_17" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.00298315" mesh="real_plate_hull_17"/>
+      <geom name="real_plate_hull_18" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.00685129" mesh="real_plate_hull_18"/>
+      <geom name="real_plate_hull_19" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.00210301" mesh="real_plate_hull_19"/>
+      <geom name="real_plate_hull_20" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.00594916" mesh="real_plate_hull_20"/>
+      <geom name="real_plate_hull_21" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.00315683" mesh="real_plate_hull_21"/>
+      <geom name="real_plate_hull_22" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.00559391" mesh="real_plate_hull_22"/>
+      <geom name="real_plate_hull_23" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0155515" mesh="real_plate_hull_23"/>
+      <geom name="real_plate_hull_24" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0119481" mesh="real_plate_hull_24"/>
+      <geom name="real_plate_hull_25" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0155047" mesh="real_plate_hull_25"/>
+      <geom name="real_plate_hull_26" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.00512472" mesh="real_plate_hull_26"/>
+      <geom name="real_plate_hull_27" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.00198081" mesh="real_plate_hull_27"/>
+      <geom name="real_plate_hull_28" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.00295416" mesh="real_plate_hull_28"/>
+      <geom name="real_plate_hull_29" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.0140466" mesh="real_plate_hull_29"/>
+      <geom name="real_plate_hull_30" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.00215261" mesh="real_plate_hull_30"/>
+      <geom name="real_plate_hull_31" pos="0 0 -0.0071645" quat="1 0 0 0" type="mesh" condim="4" group="3" friction="1 0.005 0.001" rgba="0.1 0.9 0.4 0.3" mass="0.00341608" mesh="real_plate_hull_31"/>
+    </body>
+  </worldbody>
+
+  <contact>
+    <exclude body1="left_lh_forearm" body2="left_lh_wrist"/>
+    <exclude body1="left_lh_thproximal" body2="left_lh_thmiddle"/>
+    <exclude body1="right_rh_forearm" body2="right_rh_wrist"/>
+    <exclude body1="right_rh_thproximal" body2="right_rh_thmiddle"/>
+  </contact>
+
+  <tendon>
+    <fixed name="left_lh_FFJ0">
+      <joint joint="left_lh_FFJ2" coef="1"/>
+      <joint joint="left_lh_FFJ1" coef="1"/>
+    </fixed>
+    <fixed name="left_lh_MFJ0">
+      <joint joint="left_lh_MFJ2" coef="1"/>
+      <joint joint="left_lh_MFJ1" coef="1"/>
+    </fixed>
+    <fixed name="left_lh_RFJ0">
+      <joint joint="left_lh_RFJ2" coef="1"/>
+      <joint joint="left_lh_RFJ1" coef="1"/>
+    </fixed>
+    <fixed name="left_lh_LFJ0">
+      <joint joint="left_lh_LFJ2" coef="1"/>
+      <joint joint="left_lh_LFJ1" coef="1"/>
+    </fixed>
+    <fixed name="right_rh_FFJ0">
+      <joint joint="right_rh_FFJ2" coef="1"/>
+      <joint joint="right_rh_FFJ1" coef="1"/>
+    </fixed>
+    <fixed name="right_rh_MFJ0">
+      <joint joint="right_rh_MFJ2" coef="1"/>
+      <joint joint="right_rh_MFJ1" coef="1"/>
+    </fixed>
+    <fixed name="right_rh_RFJ0">
+      <joint joint="right_rh_RFJ2" coef="1"/>
+      <joint joint="right_rh_RFJ1" coef="1"/>
+    </fixed>
+    <fixed name="right_rh_LFJ0">
+      <joint joint="right_rh_LFJ2" coef="1"/>
+      <joint joint="right_rh_LFJ1" coef="1"/>
+    </fixed>
+  </tendon>
+
+  <equality>
+    <weld name="left_grasp_assist" body1="left_lh_palm" body2="cup" relpose="0 0 0 1 0 0 0" active="false"/>
+    <weld name="right_grasp_assist" body1="right_rh_palm" body2="cup" relpose="0 0 0 1 0 0 0" active="false"/>
+    <weld name="left_grasp_assist_real_apple" body1="left_lh_palm" body2="real_apple" relpose="0 0 0 1 0 0 0" active="false"/>
+    <weld name="right_grasp_assist_real_apple" body1="right_rh_palm" body2="real_apple" relpose="0 0 0 1 0 0 0" active="false"/>
+    <weld name="left_grasp_assist_real_block" body1="left_lh_palm" body2="real_block" relpose="0 0 0 1 0 0 0" active="false"/>
+    <weld name="right_grasp_assist_real_block" body1="right_rh_palm" body2="real_block" relpose="0 0 0 1 0 0 0" active="false"/>
+    <weld name="left_grasp_assist_real_plate" body1="left_lh_palm" body2="real_plate" relpose="0 0 0 1 0 0 0" active="false"/>
+    <weld name="right_grasp_assist_real_plate" body1="right_rh_palm" body2="real_plate" relpose="0 0 0 1 0 0 0" active="false"/>
+    <weld name="left_web_drive" body1="left_goal" body2="left_wrist" relpose="0 0 0 1 0 0 0" active="false"/>
+    <weld name="right_web_drive" body1="right_goal" body2="right_wrist" relpose="0 0 0 1 0 0 0" active="false"/>
+  </equality>
+
+  <actuator>
+    <general name="left_shoulder_torque_x" joint="left_shoulder_ball" ctrlrange="-18 18" ctrllimited="true"/>
+    <general name="left_wrist_torque_x" joint="left_wrist_ball" ctrlrange="-4 4" ctrllimited="true"/>
+    <general name="left_shoulder_torque_y" joint="left_shoulder_ball" ctrlrange="-18 18" ctrllimited="true" gear="0 1"/>
+    <general name="left_wrist_torque_y" joint="left_wrist_ball" ctrlrange="-4 4" ctrllimited="true" gear="0 1"/>
+    <general name="left_shoulder_torque_z" joint="left_shoulder_ball" ctrlrange="-18 18" ctrllimited="true" gear="0 0 1"/>
+    <general name="left_wrist_torque_z" joint="left_wrist_ball" ctrlrange="-4 4" ctrllimited="true" gear="0 0 1"/>
+    <general name="left_elbow_position" joint="left_elbow_hinge" ctrlrange="-2.6 -0.05" ctrllimited="true" forcelimited="true" forcerange="-18 18" biastype="affine" gainprm="120" biasprm="0 -120 -8"/>
+    <general name="left_lh_A_THJ5" class="left_thbase" joint="left_lh_THJ5"/>
+    <general name="left_lh_A_THJ4" class="left_thproximal" joint="left_lh_THJ4"/>
+    <general name="left_lh_A_THJ3" class="left_thhub" joint="left_lh_THJ3"/>
+    <general name="left_lh_A_THJ2" class="left_thmiddle" joint="left_lh_THJ2"/>
+    <general name="left_lh_A_THJ1" class="left_thdistal" joint="left_lh_THJ1"/>
+    <general name="left_lh_A_FFJ4" class="left_knuckle" joint="left_lh_FFJ4"/>
+    <general name="left_lh_A_FFJ3" class="left_proximal" joint="left_lh_FFJ3"/>
+    <general name="left_lh_A_FFJ0" class="left_middle_distal" tendon="left_lh_FFJ0"/>
+    <general name="left_lh_A_MFJ4" class="left_knuckle" joint="left_lh_MFJ4"/>
+    <general name="left_lh_A_MFJ3" class="left_proximal" joint="left_lh_MFJ3"/>
+    <general name="left_lh_A_MFJ0" class="left_middle_distal" tendon="left_lh_MFJ0"/>
+    <general name="left_lh_A_RFJ4" class="left_knuckle" joint="left_lh_RFJ4"/>
+    <general name="left_lh_A_RFJ3" class="left_proximal" joint="left_lh_RFJ3"/>
+    <general name="left_lh_A_RFJ0" class="left_middle_distal" tendon="left_lh_RFJ0"/>
+    <general name="left_lh_A_LFJ5" class="left_metacarpal" joint="left_lh_LFJ5"/>
+    <general name="left_lh_A_LFJ4" class="left_knuckle" joint="left_lh_LFJ4"/>
+    <general name="left_lh_A_LFJ3" class="left_proximal" joint="left_lh_LFJ3"/>
+    <general name="left_lh_A_LFJ0" class="left_middle_distal" tendon="left_lh_LFJ0"/>
+    <general name="right_shoulder_torque_x" joint="right_shoulder_ball" ctrlrange="-18 18" ctrllimited="true"/>
+    <general name="right_wrist_torque_x" joint="right_wrist_ball" ctrlrange="-4 4" ctrllimited="true"/>
+    <general name="right_shoulder_torque_y" joint="right_shoulder_ball" ctrlrange="-18 18" ctrllimited="true" gear="0 1"/>
+    <general name="right_wrist_torque_y" joint="right_wrist_ball" ctrlrange="-4 4" ctrllimited="true" gear="0 1"/>
+    <general name="right_shoulder_torque_z" joint="right_shoulder_ball" ctrlrange="-18 18" ctrllimited="true" gear="0 0 1"/>
+    <general name="right_wrist_torque_z" joint="right_wrist_ball" ctrlrange="-4 4" ctrllimited="true" gear="0 0 1"/>
+    <general name="right_elbow_position" joint="right_elbow_hinge" ctrlrange="-2.6 -0.05" ctrllimited="true" forcelimited="true" forcerange="-18 18" biastype="affine" gainprm="120" biasprm="0 -120 -8"/>
+    <general name="right_rh_A_THJ5" class="right_thbase" joint="right_rh_THJ5"/>
+    <general name="right_rh_A_THJ4" class="right_thproximal" joint="right_rh_THJ4"/>
+    <general name="right_rh_A_THJ3" class="right_thhub" joint="right_rh_THJ3"/>
+    <general name="right_rh_A_THJ2" class="right_thmiddle" joint="right_rh_THJ2"/>
+    <general name="right_rh_A_THJ1" class="right_thdistal" joint="right_rh_THJ1"/>
+    <general name="right_rh_A_FFJ4" class="right_knuckle" joint="right_rh_FFJ4"/>
+    <general name="right_rh_A_FFJ3" class="right_proximal" joint="right_rh_FFJ3"/>
+    <general name="right_rh_A_FFJ0" class="right_middle_distal" tendon="right_rh_FFJ0"/>
+    <general name="right_rh_A_MFJ4" class="right_knuckle" joint="right_rh_MFJ4"/>
+    <general name="right_rh_A_MFJ3" class="right_proximal" joint="right_rh_MFJ3"/>
+    <general name="right_rh_A_MFJ0" class="right_middle_distal" tendon="right_rh_MFJ0"/>
+    <general name="right_rh_A_RFJ4" class="right_knuckle" joint="right_rh_RFJ4"/>
+    <general name="right_rh_A_RFJ3" class="right_proximal" joint="right_rh_RFJ3"/>
+    <general name="right_rh_A_RFJ0" class="right_middle_distal" tendon="right_rh_RFJ0"/>
+    <general name="right_rh_A_LFJ5" class="right_metacarpal" joint="right_rh_LFJ5"/>
+    <general name="right_rh_A_LFJ4" class="right_knuckle" joint="right_rh_LFJ4"/>
+    <general name="right_rh_A_LFJ3" class="right_proximal" joint="right_rh_LFJ3"/>
+    <general name="right_rh_A_LFJ0" class="right_middle_distal" tendon="right_rh_LFJ0"/>
+  </actuator>
+</mujoco>

@@ -40,7 +40,7 @@ export default function Home() {
             example for training robot manipulation policies.
           </p>
           <div className="actions">
-            <a className="primary" href="#/gallery">Watch the demos</a>
+            <a className="primary" href="#/demo">Try it in your browser</a>
             <a className="secondary" href="https://github.com/ericzdu/lab3l">Source on GitHub</a>
           </div>
         </div>

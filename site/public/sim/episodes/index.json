@@ -1,0 +1,270 @@
+{
+ "episodes": [
+  {
+   "id": "20261205-211253_cup_to_tray_0001",
+   "task": "cup_to_tray",
+   "source": "scripted_demo",
+   "outcome": "success",
+   "failure_reason": null,
+   "grasp_assist": false,
+   "duration": 18.89,
+   "fps": 30,
+   "frames": 567,
+   "nq": 69,
+   "segments": [
+    {
+     "phase": "idle",
+     "start": 0.0,
+     "end": 3.29,
+     "side": null,
+     "object": null
+    },
+    {
+     "phase": "reach",
+     "start": 3.29,
+     "end": 6.73,
+     "side": "right",
+     "object": null
+    },
+    {
+     "phase": "grasp",
+     "start": 6.73,
+     "end": 8.08,
+     "side": "right",
+     "object": null
+    },
+    {
+     "phase": "lift",
+     "start": 8.08,
+     "end": 9.81,
+     "side": "right",
+     "object": null
+    },
+    {
+     "phase": "transport",
+     "start": 9.81,
+     "end": 12.71,
+     "side": "right",
+     "object": null
+    },
+    {
+     "phase": "place",
+     "start": 12.71,
+     "end": 14.6,
+     "side": "right",
+     "object": null
+    },
+    {
+     "phase": "release",
+     "start": 14.6,
+     "end": 14.9,
+     "side": "right",
+     "object": null
+    },
+    {
+     "phase": "retreat",
+     "start": 14.9,
+     "end": 18.89,
+     "side": "right",
+     "object": null
+    }
+   ]
+  },
+  {
+   "id": "20261205-211259_sam_apple_to_plate_0003",
+   "task": "sam_apple_to_plate",
+   "source": "scripted_demo",
+   "outcome": "success",
+   "failure_reason": null,
+   "grasp_assist": true,
+   "duration": 16.28,
+   "fps": 30,
+   "frames": 489,
+   "nq": 83,
+   "segments": [
+    {
+     "phase": "idle",
+     "start": 0.0,
+     "end": 0.76,
+     "side": null,
+     "object": null
+    },
+    {
+     "phase": "reach",
+     "start": 0.76,
+     "end": 4.78,
+     "side": "left",
+     "object": null
+    },
+    {
+     "phase": "grasp",
+     "start": 4.78,
+     "end": 4.96,
+     "side": "left",
+     "object": null
+    },
+    {
+     "phase": "reach",
+     "start": 4.96,
+     "end": 6.3,
+     "side": "left",
+     "object": null
+    },
+    {
+     "phase": "grasp",
+     "start": 6.3,
+     "end": 6.72,
+     "side": "left",
+     "object": null
+    },
+    {
+     "phase": "lift",
+     "start": 6.72,
+     "end": 8.02,
+     "side": "left",
+     "object": null
+    },
+    {
+     "phase": "transport",
+     "start": 8.02,
+     "end": 12.13,
+     "side": "left",
+     "object": null
+    },
+    {
+     "phase": "release",
+     "start": 12.13,
+     "end": 12.43,
+     "side": "left",
+     "object": null
+    },
+    {
+     "phase": "retreat",
+     "start": 12.43,
+     "end": 16.28,
+     "side": "left",
+     "object": null
+    }
+   ]
+  },
+  {
+   "id": "20261205-211255_set_the_table_real_0002",
+   "task": "set_the_table_real",
+   "source": "scripted_demo",
+   "outcome": "success",
+   "failure_reason": null,
+   "grasp_assist": false,
+   "duration": 30.19,
+   "fps": 30,
+   "frames": 906,
+   "nq": 90,
+   "segments": [
+    {
+     "phase": "idle",
+     "start": 0.0,
+     "end": 0.76,
+     "side": null,
+     "object": "real_apple"
+    },
+    {
+     "phase": "reach",
+     "start": 0.76,
+     "end": 3.82,
+     "side": "left",
+     "object": "real_apple"
+    },
+    {
+     "phase": "grasp",
+     "start": 3.82,
+     "end": 6.6,
+     "side": "left",
+     "object": "real_apple"
+    },
+    {
+     "phase": "lift",
+     "start": 6.6,
+     "end": 7.96,
+     "side": "left",
+     "object": "real_apple"
+    },
+    {
+     "phase": "transport",
+     "start": 7.96,
+     "end": 11.53,
+     "side": "left",
+     "object": "real_apple"
+    },
+    {
+     "phase": "place",
+     "start": 11.53,
+     "end": 11.71,
+     "side": "left",
+     "object": "real_apple"
+    },
+    {
+     "phase": "release",
+     "start": 11.71,
+     "end": 12.01,
+     "side": "left",
+     "object": "real_apple"
+    },
+    {
+     "phase": "retreat",
+     "start": 12.01,
+     "end": 15.32,
+     "side": "left",
+     "object": "real_apple"
+    },
+    {
+     "phase": "reach",
+     "start": 15.32,
+     "end": 19.54,
+     "side": "left",
+     "object": "real_block"
+    },
+    {
+     "phase": "grasp",
+     "start": 19.54,
+     "end": 20.9,
+     "side": "left",
+     "object": "real_block"
+    },
+    {
+     "phase": "lift",
+     "start": 20.9,
+     "end": 20.91,
+     "side": "left",
+     "object": "real_block"
+    },
+    {
+     "phase": "transport",
+     "start": 20.91,
+     "end": 25.86,
+     "side": "left",
+     "object": "real_block"
+    },
+    {
+     "phase": "place",
+     "start": 25.86,
+     "end": 25.92,
+     "side": "left",
+     "object": "real_block"
+    },
+    {
+     "phase": "release",
+     "start": 25.92,
+     "end": 26.23,
+     "side": "left",
+     "object": "real_block"
+    },
+    {
+     "phase": "retreat",
+     "start": 26.23,
+     "end": 30.19,
+     "side": "left",
+     "object": "real_block"
+    }
+   ]
+  }
+ ]
+}
