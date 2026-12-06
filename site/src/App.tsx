@@ -1,12 +1,16 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import Home from "./pages/Home";
 import Gallery from "./pages/Gallery";
 import Dataset from "./pages/Dataset";
+
+// The demo pulls in three.js and MuJoCo (WebAssembly): load it only when opened.
+const Demo = lazy(() => import("./pages/Demo"));
 
 // Hash routes (#/gallery) so every page works on GitHub Pages without a
 // server-side fallback for deep links.
 const PAGES = [
   { path: "/", label: "Overview", component: Home },
+  { path: "/demo", label: "Demo", component: Demo },
   { path: "/gallery", label: "Gallery", component: Gallery },
   { path: "/dataset", label: "Dataset", component: Dataset },
 ] as const;
@@ -53,7 +57,9 @@ export default function App() {
         </nav>
       </header>
       <main>
-        <Page />
+        <Suspense fallback={<section className="band"><p className="muted">Loading…</p></section>}>
+          <Page />
+        </Suspense>
       </main>
       <footer className="footer">
         <p>lab3l · Holos Team 1</p>

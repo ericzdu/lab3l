@@ -89,5 +89,5 @@ The real-object placeholders still need replacing with SAM 3D meshes of the team
 | `shadow-hand-teleop/docs/` | Specs for recording/labels, Studio, headset view, reachable workspace; adding objects |
 | `shadow-hand-teleop/assets/objects/` | Real 3D objects (one folder each) |
 | `ui/` | Read-only research UI (React) |
-| `site/` | Public project site on GitHub Pages: https://ericzdu.github.io/lab3l/ ([README](site/README.md)) |
+| `site/` | Public project site on GitHub Pages, with the simulation running in the browser: https://ericzdu.github.io/lab3l/ ([README](site/README.md)) |
 | `.github/workflows/` | CI: pytest on pushes to `main` and on PRs; site build and Pages deploy |

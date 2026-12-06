@@ -14,6 +14,11 @@ def motor(spec, name, joint, axis, limit):
 
 
 def build_human_model(workspace=False, props=(), scene_config=None):
+    return build_human_spec(workspace=workspace, props=props, scene_config=scene_config).compile()
+
+
+def build_human_spec(workspace=False, props=(), scene_config=None):
+    """The uncompiled scene of build_human_model (scripts/export_web_scene.py adds to it)."""
     from workspace_scene import TABLE_TOP
     scene = mujoco.MjSpec.from_string(BASE_SCENE)
     scene.modelname = "human_shaped_dual_arms"
@@ -75,7 +80,7 @@ def build_human_model(workspace=False, props=(), scene_config=None):
         from photo_scene import add_photo_scene
         # Add after arm gravcomp: imported movable props retain normal gravity.
         add_photo_scene(scene, scene_config)
-    return scene.compile()
+    return scene
 
 
 class HumanArmController(SphericalArmController):

@@ -1,0 +1,637 @@
+{
+ "task": "sam_apple_to_plate",
+ "home_qpos": [
+  0.9624552,
+  0.1763812,
+  -0.0965676,
+  -0.1823306,
+  -1.4,
+  0.9672876,
+  -0.0,
+  0.1638109,
+  -0.1937027,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.9624552,
+  -0.1763812,
+  -0.0965676,
+  0.1823306,
+  -1.4,
+  0.9672876,
+  0.0,
+  -0.1638109,
+  0.1937027,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.3,
+  -0.27,
+  0.657,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.23,
+  0.18,
+  0.6071645,
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.24,
+  0.04,
+  0.6303855,
+  1.0,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "home_ctrl": [
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  -1.4,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  -1.4,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "cameras": {
+  "operator": {
+   "lookat": [
+    0.42,
+    -0.05,
+    0.64
+   ],
+   "distance": 0.95,
+   "azimuth": 0,
+   "elevation": -48
+  },
+  "overview": {
+   "lookat": [
+    0.22,
+    -0.04,
+    0.74
+   ],
+   "distance": 1.4,
+   "azimuth": 210,
+   "elevation": -34
+  }
+ },
+ "keyboard": {
+  "move": 0.015,
+  "rotate_deg": 5,
+  "close_seconds": 0.9,
+  "open_seconds": 1.3
+ },
+ "mujoco": "3.15.0",
+ "nq": 83,
+ "nv": 76,
+ "nu": 50,
+ "timestep": 0.002,
+ "joint_names": [
+  "left_shoulder_ball",
+  "left_elbow_hinge",
+  "left_wrist_ball",
+  "left_lh_FFJ4",
+  "left_lh_FFJ3",
+  "left_lh_FFJ2",
+  "left_lh_FFJ1",
+  "left_lh_MFJ4",
+  "left_lh_MFJ3",
+  "left_lh_MFJ2",
+  "left_lh_MFJ1",
+  "left_lh_RFJ4",
+  "left_lh_RFJ3",
+  "left_lh_RFJ2",
+  "left_lh_RFJ1",
+  "left_lh_LFJ5",
+  "left_lh_LFJ4",
+  "left_lh_LFJ3",
+  "left_lh_LFJ2",
+  "left_lh_LFJ1",
+  "left_lh_THJ5",
+  "left_lh_THJ4",
+  "left_lh_THJ3",
+  "left_lh_THJ2",
+  "left_lh_THJ1",
+  "right_shoulder_ball",
+  "right_elbow_hinge",
+  "right_wrist_ball",
+  "right_rh_FFJ4",
+  "right_rh_FFJ3",
+  "right_rh_FFJ2",
+  "right_rh_FFJ1",
+  "right_rh_MFJ4",
+  "right_rh_MFJ3",
+  "right_rh_MFJ2",
+  "right_rh_MFJ1",
+  "right_rh_RFJ4",
+  "right_rh_RFJ3",
+  "right_rh_RFJ2",
+  "right_rh_RFJ1",
+  "right_rh_LFJ5",
+  "right_rh_LFJ4",
+  "right_rh_LFJ3",
+  "right_rh_LFJ2",
+  "right_rh_LFJ1",
+  "right_rh_THJ5",
+  "right_rh_THJ4",
+  "right_rh_THJ3",
+  "right_rh_THJ2",
+  "right_rh_THJ1",
+  "cup_free",
+  "real_plate_free",
+  "sam_apple_free"
+ ],
+ "steps": [
+  {
+   "name": "sam_apple_to_plate",
+   "object": "sam_apple",
+   "upright": false,
+   "target": {
+    "kind": "round",
+    "body": "real_plate",
+    "radius": 0.07014015176321341,
+    "margin": 0.01
+   }
+  }
+ ],
+ "held_objects": [
+  "sam_apple"
+ ],
+ "sides": {
+  "left": {
+   "goal_mocap": 0,
+   "wrist_body": 3,
+   "palm_body": 6,
+   "drive_weld": 6,
+   "elbow_actuator": 6,
+   "elbow_qpos": 4,
+   "fist": [
+    {
+     "actuator": 7,
+     "name": "THJ5",
+     "closed": 0.0
+    },
+    {
+     "actuator": 8,
+     "name": "THJ4",
+     "closed": 1.0
+    },
+    {
+     "actuator": 9,
+     "name": "THJ3",
+     "closed": 0.0
+    },
+    {
+     "actuator": 10,
+     "name": "THJ2",
+     "closed": 0.5
+    },
+    {
+     "actuator": 11,
+     "name": "THJ1",
+     "closed": 1.2
+    },
+    {
+     "actuator": 12,
+     "name": "FFJ4",
+     "closed": 0.0
+    },
+    {
+     "actuator": 13,
+     "name": "FFJ3",
+     "closed": 1.3
+    },
+    {
+     "actuator": 14,
+     "name": "FFJ0",
+     "closed": 2.5
+    },
+    {
+     "actuator": 15,
+     "name": "MFJ4",
+     "closed": 0.0
+    },
+    {
+     "actuator": 16,
+     "name": "MFJ3",
+     "closed": 1.3
+    },
+    {
+     "actuator": 17,
+     "name": "MFJ0",
+     "closed": 2.5
+    },
+    {
+     "actuator": 18,
+     "name": "RFJ4",
+     "closed": 0.0
+    },
+    {
+     "actuator": 19,
+     "name": "RFJ3",
+     "closed": 1.3
+    },
+    {
+     "actuator": 20,
+     "name": "RFJ0",
+     "closed": 2.5
+    },
+    {
+     "actuator": 21,
+     "name": "LFJ5",
+     "closed": 0.5
+    },
+    {
+     "actuator": 22,
+     "name": "LFJ4",
+     "closed": 0.0
+    },
+    {
+     "actuator": 23,
+     "name": "LFJ3",
+     "closed": 1.3
+    },
+    {
+     "actuator": 24,
+     "name": "LFJ0",
+     "closed": 2.5
+    }
+   ],
+   "assist_welds": {
+    "sam_apple": 4
+   },
+   "hand_geoms": {
+    "9": 5,
+    "10": 5,
+    "11": 5,
+    "12": 5,
+    "13": 5,
+    "14": 5,
+    "15": 5,
+    "16": 5,
+    "17": 5,
+    "18": 1,
+    "19": 1,
+    "20": 1,
+    "21": 1,
+    "22": 1,
+    "23": 1,
+    "24": 1,
+    "25": 1,
+    "26": 2,
+    "27": 2,
+    "28": 2,
+    "29": 2,
+    "30": 2,
+    "31": 2,
+    "32": 2,
+    "33": 2,
+    "34": 3,
+    "35": 3,
+    "36": 3,
+    "37": 3,
+    "38": 3,
+    "39": 3,
+    "40": 3,
+    "41": 3,
+    "42": 4,
+    "43": 4,
+    "44": 4,
+    "45": 4,
+    "46": 4,
+    "47": 4,
+    "48": 4,
+    "49": 4,
+    "50": 4,
+    "51": 4,
+    "52": 0,
+    "53": 0,
+    "54": 0,
+    "55": 0,
+    "56": 0,
+    "57": 0,
+    "58": 0,
+    "59": 0,
+    "60": 0
+   }
+  },
+  "right": {
+   "goal_mocap": 1,
+   "wrist_body": 32,
+   "palm_body": 35,
+   "drive_weld": 7,
+   "elbow_actuator": 31,
+   "elbow_qpos": 35,
+   "fist": [
+    {
+     "actuator": 32,
+     "name": "THJ5",
+     "closed": 0.0
+    },
+    {
+     "actuator": 33,
+     "name": "THJ4",
+     "closed": 1.0
+    },
+    {
+     "actuator": 34,
+     "name": "THJ3",
+     "closed": 0.0
+    },
+    {
+     "actuator": 35,
+     "name": "THJ2",
+     "closed": 0.5
+    },
+    {
+     "actuator": 36,
+     "name": "THJ1",
+     "closed": 1.2
+    },
+    {
+     "actuator": 37,
+     "name": "FFJ4",
+     "closed": 0.0
+    },
+    {
+     "actuator": 38,
+     "name": "FFJ3",
+     "closed": 1.3
+    },
+    {
+     "actuator": 39,
+     "name": "FFJ0",
+     "closed": 2.5
+    },
+    {
+     "actuator": 40,
+     "name": "MFJ4",
+     "closed": 0.0
+    },
+    {
+     "actuator": 41,
+     "name": "MFJ3",
+     "closed": 1.3
+    },
+    {
+     "actuator": 42,
+     "name": "MFJ0",
+     "closed": 2.5
+    },
+    {
+     "actuator": 43,
+     "name": "RFJ4",
+     "closed": 0.0
+    },
+    {
+     "actuator": 44,
+     "name": "RFJ3",
+     "closed": 1.3
+    },
+    {
+     "actuator": 45,
+     "name": "RFJ0",
+     "closed": 2.5
+    },
+    {
+     "actuator": 46,
+     "name": "LFJ5",
+     "closed": 0.5
+    },
+    {
+     "actuator": 47,
+     "name": "LFJ4",
+     "closed": 0.0
+    },
+    {
+     "actuator": 48,
+     "name": "LFJ3",
+     "closed": 1.3
+    },
+    {
+     "actuator": 49,
+     "name": "LFJ0",
+     "closed": 2.5
+    }
+   ],
+   "assist_welds": {
+    "sam_apple": 5
+   },
+   "hand_geoms": {
+    "65": 5,
+    "66": 5,
+    "67": 5,
+    "68": 5,
+    "69": 5,
+    "70": 5,
+    "71": 5,
+    "72": 5,
+    "73": 5,
+    "74": 1,
+    "75": 1,
+    "76": 1,
+    "77": 1,
+    "78": 1,
+    "79": 1,
+    "80": 1,
+    "81": 1,
+    "82": 2,
+    "83": 2,
+    "84": 2,
+    "85": 2,
+    "86": 2,
+    "87": 2,
+    "88": 2,
+    "89": 2,
+    "90": 3,
+    "91": 3,
+    "92": 3,
+    "93": 3,
+    "94": 3,
+    "95": 3,
+    "96": 3,
+    "97": 3,
+    "98": 4,
+    "99": 4,
+    "100": 4,
+    "101": 4,
+    "102": 4,
+    "103": 4,
+    "104": 4,
+    "105": 4,
+    "106": 4,
+    "107": 4,
+    "108": 0,
+    "109": 0,
+    "110": 0,
+    "111": 0,
+    "112": 0,
+    "113": 0,
+    "114": 0,
+    "115": 0,
+    "116": 0
+   }
+  }
+ },
+ "objects": {
+  "sam_apple": 62,
+  "real_plate": 61
+ },
+ "contact_groups": [
+  "thumb",
+  "first",
+  "middle",
+  "ring",
+  "little",
+  "palm"
+ ],
+ "assist": {
+  "on_closure": 0.5,
+  "off_closure": 0.35,
+  "lost_seconds": 0.3,
+  "settle_seconds": 0.15,
+  "settle_change": 0.02
+ },
+ "assets": [
+  "00546943f411_hull_13.obj",
+  "019bc9f4e8c0_hull_03.obj",
+  "070cdd8d324f_hull_05.obj",
+  "071e2299f3eb_hull_24.obj",
+  "0d915a42b4c0_visual_0.obj",
+  "116593c77a9b_hull_27.obj",
+  "1490af53e8e3_hull_01.obj",
+  "177f6cfe8fa9_hull_05.obj",
+  "21e2e255cc7c_hull_02.obj",
+  "25246e053729_hull_00.obj",
+  "2bc31e48f083_hull_30.obj",
+  "300ce792def5_hull_04.obj",
+  "350fcd33bc8e_f_distal_pst.obj",
+  "38321d7d3e1e_hull_06.obj",
+  "38328466d521_forearm_collision.obj",
+  "4196b1ee9021_visual_0.obj",
+  "49cd2c12efde_hull_07.obj",
+  "4d175854bbd3_forearm_0.obj",
+  "535942af4238_hull_08.obj",
+  "54d319ae4de8_hull_21.obj",
+  "59b0fc8a251e_hull_28.obj",
+  "60234cb18700_hull_11.obj",
+  "614cf65374fa_palm.obj",
+  "68af868bf204_visual_0.png",
+  "6ada902a47f6_forearm_1.obj",
+  "6b4d479cf0a5_hull_03.obj",
+  "6bb1009c2a6a_hull_09.obj",
+  "70bcf95c2d98_hull_04.obj",
+  "71d5317a6c0a_lf_metacarpal.obj",
+  "71ffd5329c80_th_proximal.obj",
+  "880e40d98288_hull_19.obj",
+  "8e78001a2ff7_f_middle.obj",
+  "97ef266d9979_hull_15.obj",
+  "9d5e478af391_hull_29.obj",
+  "a03092bf985c_hull_01.obj",
+  "a83bd4451f98_th_middle.obj",
+  "b055138eff85_hull_14.obj",
+  "b47c8246fff5_hull_20.obj",
+  "b58c597a6d09_hull_02.obj",
+  "b5dd08d5ccb4_visual_0.png",
+  "bd3b40efd7e9_hull_18.obj",
+  "bdd4c6099038_hull_25.obj",
+  "bee0e6b98842_hull_31.obj",
+  "c342559c5b66_hull_12.obj",
+  "c37972a21c37_hull_17.obj",
+  "c8bf06865b4a_hull_16.obj",
+  "ca87b937114f_th_distal_pst.obj",
+  "d6e16d5f56d4_hull_23.obj",
+  "dc04a44ae585_hull_00.obj",
+  "e22ad51fc7be_hull_22.obj",
+  "e997543c6c63_f_knuckle.obj",
+  "ec7741fb5a9e_f_proximal.obj",
+  "f0c32c18e048_hull_10.obj",
+  "fc5620e4d9ea_wrist.obj",
+  "fcb2971e4f62_hull_26.obj",
+  "ffd9a76d48eb_hull_06.obj"
+ ]
+}
