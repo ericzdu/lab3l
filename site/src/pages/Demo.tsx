@@ -207,12 +207,12 @@ export default function Demo() {
 
   return (
     <section className="band demo">
-      <p className="eyebrow">Live in your browser</p>
-      <h1>Try the simulation</h1>
-      <p className="lead">
-        The same MuJoCo scene the Vision Pro operator uses, running in this page with MuJoCo's WebAssembly build.
-        Watch a recorded demonstration, or take the controls yourself.
-      </p>
+      <div className="demo-head">
+        <h1>Try the simulation</h1>
+        <p className="muted">
+          The real MuJoCo scene, running in your browser. Watch a recorded demonstration or take the controls.
+        </p>
+      </div>
 
       <div className="demo-bar">
         <div className="segmented" role="tablist" aria-label="Task">
@@ -230,8 +230,8 @@ export default function Demo() {
             onClick={() => setMode("keyboard")} disabled={touchOnly}
             title={touchOnly ? "Needs a keyboard" : undefined}>Drive it yourself</button>
         </div>
+        <p className="muted task-text">{TASKS.find((t) => t.id === task)!.text}.</p>
       </div>
-      <p className="muted task-text">{TASKS.find((t) => t.id === task)!.text}.</p>
 
       <div className="demo-layout">
         <div className="demo-main">
@@ -351,10 +351,8 @@ export default function Demo() {
                   <div key={k}><dt><kbd>{k}</kbd></dt><dd>{text}</dd></div>
                 ))}
               </dl>
-              <p className="muted small">
-                Grasp assist is on: a closed hand touching an object holds it, as in the live demo. This browser
-                version moves each wrist directly, so the arm pose can differ from the desktop simulator, and
-                the check here is a live approximation of the recording labeler.
+              <p className="muted small" title="This browser version moves each wrist directly, so the arm pose can differ from the desktop simulator; the on-target check is a live approximation of the recording labeler.">
+                Grasp assist on: a closed hand touching an object holds it. Arm poses can differ from the desktop simulator.
               </p>
             </>
           )}

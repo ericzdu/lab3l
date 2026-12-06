@@ -122,8 +122,11 @@ figcaption { color: var(--muted); font-size: .8rem; margin-top: 8px; }
 }
 
 /* Demo ----------------------------------------------------------------------- */
-.demo .lead { max-width: 46rem; }
-.demo-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-top: 1.5em; }
+.band.demo { padding-top: 18px; padding-bottom: 24px; }
+.demo-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.demo-head h1 { font-size: 1.35rem; margin: 0; }
+.demo-head p { margin: 0; font-size: .85rem; }
+.demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 12px 0; }
 .segmented { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 3px; }
 .segmented button {
   font: inherit; font-size: .85rem; color: var(--muted); background: none; border: 0; border-radius: 6px;
@@ -132,9 +135,14 @@ figcaption { color: var(--muted); font-size: .8rem; margin-top: 8px; }
 .segmented button:hover:not(:disabled) { color: var(--text); }
 .segmented button.on { background: var(--raised); color: var(--text); }
 .segmented button:disabled { opacity: .45; cursor: default; }
-.task-text { margin: 10px 0 14px; font-size: .9rem; }
+.task-text { margin: 0; font-size: .85rem; }
 .stage { position: relative; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.stage canvas { display: block; width: 100%; aspect-ratio: 16 / 9; outline: none; }
+.stage canvas {
+  display: block; width: 100%; outline: none;
+  /* 16:9, but short enough that the whole demo (with the replay bar) fits in the window. */
+  height: min(calc((100vw - 2 * max(20px, (100vw - var(--width)) / 2) - 19rem - 24px) * 9 / 16), calc(100vh - 290px));
+  min-height: 280px;
+}
 .stage.interactive canvas:focus { box-shadow: inset 0 0 0 2px var(--accent); }
 .overlay {
   position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px;
@@ -153,15 +161,16 @@ figcaption { color: var(--muted); font-size: .8rem; margin-top: 8px; }
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px;
   position: sticky; top: 76px; font-size: .9rem;
 }
-.demo-side h3 { margin-bottom: .7em; }
-.demo-side .keys-head { margin-top: 1.6em; padding-top: 1.2em; border-top: 1px solid var(--line); }
+.demo-side h3 { margin-bottom: .5em; }
+.demo-side p { margin-bottom: .6em; }
+.demo-side .keys-head { margin-top: 1em; padding-top: .9em; border-top: 1px solid var(--line); }
 .demo-side select { max-width: 100%; }
 .facts { margin: 0 0 14px; display: grid; gap: 6px; }
 .facts div { display: flex; justify-content: space-between; gap: 12px; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; text-align: right; }
 .swatch { display: inline-block; width: .7em; height: .7em; border-radius: 2px; margin-right: 6px; vertical-align: baseline; }
-.player { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.player { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .player input[type="range"] { flex: 1; accent-color: var(--accent); }
 .play {
   width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 0; background: var(--accent); color: #fff; cursor: pointer;
@@ -172,7 +181,7 @@ select {
   font: inherit; font-size: .8rem; color: var(--text); background: var(--raised); border: 1px solid var(--line);
   border-radius: 6px; padding: 4px 8px;
 }
-.timeline { position: relative; height: 26px; margin: 14px 0; background: var(--panel); border-radius: 6px; overflow: hidden; }
+.timeline { position: relative; height: 26px; margin: 10px 0 0; background: var(--panel); border-radius: 6px; overflow: hidden; }
 .timeline .seg { position: absolute; top: 2px; bottom: 2px; border-radius: 4px; overflow: hidden; }
 .timeline .seg span { font-size: .6rem; font-weight: 700; color: #0b0d10; padding: 0 5px; line-height: 22px; white-space: nowrap; }
 .timeline .cursor { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; }
@@ -181,7 +190,7 @@ select {
 .badge.success { background: color-mix(in srgb, var(--green) 22%, transparent); color: var(--green); }
 .badge.fail { background: color-mix(in srgb, #e5484d 22%, transparent); color: #e5484d; }
 .small { font-size: .75rem; margin-top: 12px; }
-.keys { margin: 0; display: grid; gap: 6px; font-size: .85rem; }
+.keys { margin: 0; display: grid; gap: 3px; font-size: .8rem; }
 .keys div { display: flex; gap: 10px; align-items: baseline; }
 .keys dt { min-width: 4.2rem; }
 .keys dd { margin: 0; color: var(--muted); }
@@ -189,10 +198,11 @@ kbd {
   font: 600 .7rem var(--mono); border: 1px solid var(--line); background: var(--raised);
   border-radius: 5px; padding: 1px 6px; color: var(--text);
 }
-.checks { list-style: none; padding: 0; margin: 0 0 12px; color: var(--muted); }
+.checks { list-style: none; padding: 0; margin: 0 0 10px; color: var(--muted); }
 .checks li.ok { color: var(--green); }
 .demo-side .secondary { font: inherit; font-size: .85rem; padding: 6px 16px; cursor: pointer; }
 @media (max-width: 1000px) {
   .demo-layout { grid-template-columns: minmax(0, 1fr); }
   .demo-side { position: static; }
+  .stage canvas { height: auto; aspect-ratio: 16 / 9; }
 }
