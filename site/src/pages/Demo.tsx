@@ -52,7 +52,7 @@ export default function Demo() {
   const touchOnly = useMemo(() => window.matchMedia("(pointer: coarse)").matches, []);
 
   // Dev server only: lets a test script read the live simulation.
-  if (import.meta.env.DEV) Object.assign(window, { __demo: { sceneRef, controlRef } });
+  if (import.meta.env.DEV) Object.assign(window, { __demo: { sceneRef, controlRef, rendererRef } });
 
   const episodes = index.filter((e) => e.task === task);
   const episode = episodes.find((e) => e.id === episodeId) ?? null;

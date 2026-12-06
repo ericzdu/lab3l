@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import type { MjData, MjModel } from "@mujoco/mujoco";
 import type { CameraView } from "./types";
 
@@ -8,7 +9,14 @@ const PLANE = 0, SPHERE = 2, CAPSULE = 3, ELLIPSOID = 4, CYLINDER = 5, BOX = 6, 
 const TEX_ROLE_RGB = 1;
 const N_TEX_ROLE = 10;
 const VISIBLE_GROUPS = 3; // groups 0-2, like MuJoCo's viewer; group 3 holds collision geoms
-const BACKGROUND = 0x1b333c; // site --bg
+const BACKGROUND = 0x1b333c; // site --bg, until the sky has loaded
+// Sunny sky: Poly Haven "Kloofendal 48d Partly Cloudy (Pure Sky)", CC0.
+const SKY_URL = `${import.meta.env.BASE_URL}sim/env/kloofendal_48d_partly_cloudy_puresky_1k.hdr`;
+// three.js environments are Y-up; MuJoCo is Z-up. Turning the sky +90 degrees
+// about X puts its zenith on +Z.
+const SKY_ROTATION = new THREE.Euler(Math.PI / 2, 0, 0);
+const SUN_DISTANCE = 3;
+const SHADOW_CENTER = new THREE.Vector3(0.4, 0, 0.6); // the table
 
 /** Draws a MuJoCo model with three.js, following data.geom_xpos / geom_xmat. */
 export class SceneRenderer {
@@ -19,6 +27,11 @@ export class SceneRenderer {
   private geoms: { id: number; object: THREE.Object3D }[] = [];
   private textures = new Map<number, THREE.Texture>();
   private resizeObserver: ResizeObserver;
+  private hemisphere: THREE.HemisphereLight;
+  private sun: THREE.DirectionalLight;
+  private sky: THREE.Texture | null = null;
+  private disposed = false;
+  private skyEnvironment: THREE.Texture | null = null;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -31,19 +44,53 @@ export class SceneRenderer {
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
 
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.4));
-    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.9;
+    // Until the sky loads (or if it fails), a plain hemisphere light.
+    this.hemisphere = new THREE.HemisphereLight(0xffffff, 0x334455, 1.4);
+    this.scene.add(this.hemisphere);
+    const sun = (this.sun = new THREE.DirectionalLight(0xfff4e0, 2.2));
     sun.position.set(0.8, -0.6, 2.4);
-    sun.target.position.set(0.4, 0, 0.6);
+    sun.target.position.copy(SHADOW_CENTER);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.5, far: 5 });
+    Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.5, far: 6 });
     sun.shadow.bias = -0.0005;
+    sun.shadow.normalBias = 0.002;
     this.scene.add(sun, sun.target);
+    this.loadSky();
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
     this.resize();
+  }
+
+  /** Sunny HDRI: blurred backdrop, image-based light, and the shadow light placed at its sun. */
+  private async loadSky() {
+    try {
+      const sky = await new HDRLoader().setDataType(THREE.FloatType).loadAsync(SKY_URL);
+      if (this.disposed) {
+        sky.dispose();
+        return;
+      }
+      sky.mapping = THREE.EquirectangularReflectionMapping;
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.skyEnvironment = pmrem.fromEquirectangular(sky).texture;
+      pmrem.dispose();
+      this.sky = sky;
+      this.scene.background = sky;
+      this.scene.backgroundBlurriness = 0.35;
+      this.scene.backgroundIntensity = 0.8;
+      this.scene.backgroundRotation.copy(SKY_ROTATION);
+      this.scene.environment = this.skyEnvironment;
+      this.scene.environmentIntensity = 0.7;
+      this.scene.environmentRotation.copy(SKY_ROTATION);
+      this.scene.remove(this.hemisphere);
+      this.sun.intensity = 2.6;
+      this.sun.position.copy(SHADOW_CENTER).addScaledVector(sunDirection(sky), SUN_DISTANCE);
+    } catch {
+      // Keep the plain lights and background.
+    }
   }
 
   private resize() {
@@ -201,11 +248,39 @@ export class SceneRenderer {
   }
 
   dispose() {
+    this.disposed = true;
+    this.sky?.dispose();
+    this.skyEnvironment?.dispose();
     this.resizeObserver.disconnect();
     this.clear();
     this.controls.dispose();
     this.renderer.dispose();
   }
+}
+
+/**
+ * World direction toward the sky's brightest pixel (the sun), using three.js's
+ * equirectangular convention and SKY_ROTATION, so the shadows fall the same way
+ * as the sky's own light.
+ */
+function sunDirection(sky: THREE.DataTexture | THREE.Texture): THREE.Vector3 {
+  const { data, width, height } = sky.image as { data: Float32Array; width: number; height: number };
+  let best = 0, bestLuminance = -1;
+  for (let p = 0; p < width * height; p++) {
+    const l = 0.2126 * data[p * 4] + 0.7152 * data[p * 4 + 1] + 0.0722 * data[p * 4 + 2];
+    if (l > bestLuminance) {
+      bestLuminance = l;
+      best = p;
+    }
+  }
+  // Row 0 is the top of the image (flipY puts it at v = 1).
+  const u = ((best % width) + 0.5) / width;
+  const v = 1 - (Math.floor(best / width) + 0.5) / height;
+  const longitude = (u - 0.5) * 2 * Math.PI, latitude = (v - 0.5) * Math.PI;
+  const direction = new THREE.Vector3(
+    Math.cos(latitude) * Math.cos(longitude), Math.sin(latitude), Math.cos(latitude) * Math.sin(longitude),
+  );
+  return direction.applyEuler(SKY_ROTATION).normalize();
 }
 
 /** A MuJoCo mesh as non-indexed triangles with its per-corner normals and UVs. */

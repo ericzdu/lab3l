@@ -34,6 +34,8 @@ Python `mujoco` pin) and three.js draws it. `src/pages/Demo.tsx` is loaded only 
   .venv/bin/python scripts/export_web_episodes.py data/episodes/<id> [...]
   ```
   The episode's task needs an exported scene. Replay is kinematic (exactly what was recorded).
+- **Lighting**: a sunny HDRI (`public/sim/env/`, CC0) lights the scene and is the blurred
+  backdrop; the shadow-casting light is placed at the brightest point of the sky.
 - **Keyboard mode** (`src/sim/keyboard.ts`) uses the desktop key map. Unlike the desktop, it moves each
   wrist with a weld to its goal body (added by the exporter), so arm posture can differ. Grasp
   assist and a live success check are ports of `grasp_assist.py` and an approximation of the labeler.
