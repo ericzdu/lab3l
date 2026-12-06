@@ -233,127 +233,133 @@ export default function Demo() {
       </div>
       <p className="muted task-text">{TASKS.find((t) => t.id === task)!.text}.</p>
 
-      <div className={`stage${mode === "keyboard" ? " interactive" : ""}`} onKeyDown={onKeyDown}>
-        <canvas ref={canvasRef} tabIndex={0} aria-label="Simulation view"
-          onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} />
-        {(loading || error) && (
-          <div className={`overlay${error ? " error" : ""}`}>{error ?? loading}</div>
-        )}
-        {!loading && !error && mode === "keyboard" && !focused && (
-          <button className="overlay hint" onClick={() => canvasRef.current?.focus()}>
-            Click here, then use the keys below
-          </button>
-        )}
-        <div className="views">
-          <button onClick={() => view("operator")}>Operator view</button>
-          <button onClick={() => view("overview")}>Overview</button>
-        </div>
-        {mode === "keyboard" && status?.paused && <div className="paused">Paused</div>}
-      </div>
+      <div className="demo-layout">
+        <div className="demo-main">
+          <div className={`stage${mode === "keyboard" ? " interactive" : ""}`} onKeyDown={onKeyDown}>
+            <canvas ref={canvasRef} tabIndex={0} aria-label="Simulation view"
+              onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} />
+            {(loading || error) && (
+              <div className={`overlay${error ? " error" : ""}`}>{error ?? loading}</div>
+            )}
+            {!loading && !error && mode === "keyboard" && !focused && (
+              <button className="overlay hint" onClick={() => canvasRef.current?.focus()}>
+                Click here, then use the keys listed on the right
+              </button>
+            )}
+            <div className="views">
+              <button onClick={() => view("operator")}>Operator view</button>
+              <button onClick={() => view("overview")}>Overview</button>
+            </div>
+            {mode === "keyboard" && status?.paused && <div className="paused">Paused</div>}
+          </div>
 
-      {mode === "replay" && (
-        <div className="panel">
-          {episodes.length === 0 ? (
-            <p className="muted">No replays for this task yet.</p>
-          ) : (
+          {mode === "replay" && episode && (
             <>
               <div className="player">
                 <button className="play" onClick={togglePlay} aria-label={playing ? "Pause" : "Play"}>
                   {playing ? "❚❚" : "▶"}
                 </button>
-                <input type="range" min={0} max={episode?.duration ?? 0} step={0.01} value={time}
+                <input type="range" min={0} max={episode.duration} step={0.01} value={time}
                   onChange={(e) => seek(Number(e.target.value))} aria-label="Time" />
-                <span className="clock">{time.toFixed(1)} / {episode?.duration.toFixed(1)} s</span>
+                <span className="clock">{time.toFixed(1)} / {episode.duration.toFixed(1)} s</span>
                 <select value={speed} onChange={(e) => changeSpeed(Number(e.target.value))} aria-label="Speed">
                   {SPEEDS.map((s) => <option key={s} value={s}>{s}×</option>)}
                 </select>
               </div>
-              {episode && (
-                <div className="timeline" aria-label="Phases">
-                  {episode.segments.map((s, i) => (
-                    <div key={i} className="seg" title={`${s.phase}${s.object ? ` · ${label(s.object)}` : ""}`}
-                      style={{
-                        left: `${(s.start / episode.duration) * 100}%`,
-                        width: `${((s.end - s.start) / episode.duration) * 100}%`,
-                        background: PHASE_COLORS[s.phase] ?? "#5f737a",
-                      }}>
-                      <span>{s.phase}</span>
-                    </div>
-                  ))}
-                  <div className="cursor" style={{ left: `${(time / episode.duration) * 100}%` }} />
-                </div>
-              )}
-              <div className="meta-row">
+              <div className="timeline" aria-label="Phases">
+                {episode.segments.map((s, i) => (
+                  <div key={i} className="seg" title={`${s.phase}${s.object ? ` · ${label(s.object)}` : ""}`}
+                    style={{
+                      left: `${(s.start / episode.duration) * 100}%`,
+                      width: `${((s.end - s.start) / episode.duration) * 100}%`,
+                      background: PHASE_COLORS[s.phase] ?? "#5f737a",
+                    }}>
+                    <span>{s.phase}</span>
+                  </div>
+                ))}
+                <div className="cursor" style={{ left: `${(time / episode.duration) * 100}%` }} />
+              </div>
+            </>
+          )}
+        </div>
+
+        <aside className="demo-side">
+          {mode === "replay" && (
+            episodes.length === 0 ? (
+              <p className="muted">No replays for this task yet.</p>
+            ) : (
+              <>
+                <h3>Replay</h3>
                 {episode && (
-                  <span className={`badge ${episode.outcome === "success" ? "success" : "fail"}`}>
-                    {episode.outcome === "success" ? "SUCCESS" : `FAILED${episode.failure_reason ? `: ${label(episode.failure_reason)}` : ""}`}
-                  </span>
+                  <p>
+                    <span className={`badge ${episode.outcome === "success" ? "success" : "fail"}`}>
+                      {episode.outcome === "success" ? "SUCCESS" : `FAILED${episode.failure_reason ? `: ${label(episode.failure_reason)}` : ""}`}
+                    </span>
+                  </p>
                 )}
-                <span className="muted">
-                  Phase: <strong>{phase?.phase ?? "–"}</strong>
-                  {phase?.object ? ` (${label(phase.object)})` : ""}
-                </span>
-                {episode && (
-                  <span className="muted">
+                <dl className="facts">
+                  <div><dt>Phase</dt><dd>
+                    <span className="swatch" style={{ background: PHASE_COLORS[phase?.phase ?? ""] ?? "transparent" }} />
+                    {phase?.phase ?? "–"}{phase?.object ? ` (${label(phase.object)})` : ""}
+                  </dd></div>
+                  {episode && <div><dt>Source</dt><dd>
                     {episode.source === "scripted_demo" ? "Scripted demonstration" : "Recorded teleoperation"}
-                    {episode.grasp_assist ? " · grasp assist on" : ""}
-                  </span>
-                )}
+                  </dd></div>}
+                  {episode && <div><dt>Grasp assist</dt><dd>{episode.grasp_assist ? "On" : "Off"}</dd></div>}
+                  {episode && <div><dt>Length</dt><dd>{episode.duration.toFixed(1)} s</dd></div>}
+                </dl>
                 {episodes.length > 1 && (
                   <select value={episodeId ?? ""} onChange={(e) => setEpisodeId(e.target.value)} aria-label="Episode">
                     {episodes.map((e) => <option key={e.id} value={e.id}>{e.id}</option>)}
                   </select>
                 )}
-              </div>
+                <p className="muted small">
+                  Phases and the outcome were labeled automatically from the recording. Scripted demonstrations
+                  are generated by code; recordings of people teleoperating will be added here.
+                </p>
+              </>
+            )
+          )}
+
+          {mode === "keyboard" && (
+            <>
+              <h3>Status</h3>
+              {status && (
+                <>
+                  <p>Controlling the <strong>{status.selected}</strong> hand
+                    {status.holding.left || status.holding.right
+                      ? ` · holding ${label((status.holding.left ?? status.holding.right)!)}`
+                      : ""}</p>
+                  <ul className="checks">
+                    {status.steps.map((s) => (
+                      <li key={s.name} className={s.onTarget ? "ok" : ""}>
+                        {s.onTarget ? "✓" : "○"} {label(s.object)} on target
+                      </li>
+                    ))}
+                  </ul>
+                  {status.complete && <p className="badge success">TASK COMPLETE</p>}
+                </>
+              )}
+              <button className="secondary" onClick={() => {
+                controlRef.current?.reset();
+                canvasRef.current?.focus();
+              }}>Reset</button>
+
+              <h3 className="keys-head">Keys</h3>
+              <dl className="keys">
+                {KEYS.map(([k, text]) => (
+                  <div key={k}><dt><kbd>{k}</kbd></dt><dd>{text}</dd></div>
+                ))}
+              </dl>
               <p className="muted small">
-                Phases and the outcome were labeled automatically from the recording. Scripted demonstrations
-                are generated by code; recordings of people teleoperating will be added here.
+                Grasp assist is on: a closed hand touching an object holds it, as in the live demo. This browser
+                version moves each wrist directly, so the arm pose can differ from the desktop simulator, and
+                the check here is a live approximation of the recording labeler.
               </p>
             </>
           )}
-        </div>
-      )}
-
-      {mode === "keyboard" && (
-        <div className="panel keyboard">
-          <div>
-            <h3>Keys</h3>
-            <dl className="keys">
-              {KEYS.map(([k, text]) => (
-                <div key={k}><dt><kbd>{k}</kbd></dt><dd>{text}</dd></div>
-              ))}
-            </dl>
-          </div>
-          <div>
-            <h3>Status</h3>
-            {status && (
-              <>
-                <p>Controlling the <strong>{status.selected}</strong> hand
-                  {status.holding.left || status.holding.right
-                    ? ` · holding ${label((status.holding.left ?? status.holding.right)!)}`
-                    : ""}</p>
-                <ul className="checks">
-                  {status.steps.map((s) => (
-                    <li key={s.name} className={s.onTarget ? "ok" : ""}>
-                      {s.onTarget ? "✓" : "○"} {label(s.object)} on target
-                    </li>
-                  ))}
-                </ul>
-                {status.complete && <p className="badge success">TASK COMPLETE</p>}
-              </>
-            )}
-            <button className="secondary" onClick={() => {
-              controlRef.current?.reset();
-              canvasRef.current?.focus();
-            }}>Reset</button>
-            <p className="muted small">
-              Grasp assist is on: a closed hand touching an object holds it, as in the live demo. This browser
-              version moves each wrist directly, so the arm pose can differ from the desktop simulator, and
-              the check here is a live approximation of the recording labeler.
-            </p>
-          </div>
-        </div>
-      )}
+        </aside>
+      </div>
     </section>
   );
 }
