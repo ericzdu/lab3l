@@ -1,0 +1,126 @@
+/* lab3l public site. Palette and type follow lab3l Studio
+   (shadow-hand-teleop/scripts/studio/static/app.css). */
+:root {
+  --bg: #1b333c;
+  --sidebar: #0f1f26;
+  --panel: #142932;
+  --raised: #22414b;
+  --line: #2b4650;
+  --text: #eef3f4;
+  --muted: #98abb1;
+  --green: #2fbf71;
+  --accent: #f26b3a;
+  --radius: 8px;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --sans: "Avenir Next", Avenir, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --width: 72rem;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { font-size: 18px; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: var(--sans); line-height: 1.5;
+}
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+img { display: block; max-width: 100%; }
+h1, h2, h3 { line-height: 1.2; margin: 0 0 .6em; }
+h1 { font-size: 2.4rem; }
+h2 { font-size: 1.5rem; }
+h3 { font-size: 1rem; }
+p { margin: 0 0 1em; }
+.muted { color: var(--muted); }
+.lead { font-size: 1.15rem; color: var(--text); }
+.eyebrow {
+  font-family: var(--mono); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--accent); margin-bottom: .8em;
+}
+
+/* Top bar -------------------------------------------------------------------- */
+.topbar {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 12px max(20px, calc((100% - var(--width)) / 2));
+  background: var(--sidebar); border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; }
+.logo {
+  display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 7px;
+  background: var(--accent); color: #fff; font-weight: 700; font-size: .75rem;
+}
+.brand-name { font-weight: 600; }
+.nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.nav-item {
+  color: var(--muted); text-decoration: none; padding: 6px 12px; border-radius: var(--radius); font-size: .9rem;
+}
+.nav-item:hover { color: var(--text); background: color-mix(in srgb, var(--raised) 60%, transparent); }
+.nav-item.current { color: var(--text); background: var(--raised); }
+
+/* Layout --------------------------------------------------------------------- */
+main > section { padding-left: max(20px, calc((100% - var(--width)) / 2)); padding-right: max(20px, calc((100% - var(--width)) / 2)); }
+.band { padding-top: 56px; padding-bottom: 56px; border-bottom: 1px solid var(--line); }
+.band:nth-of-type(even) { background: var(--panel); }
+
+.hero {
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 40px; align-items: center;
+  padding-top: 64px; padding-bottom: 64px; background: var(--sidebar); border-bottom: 1px solid var(--line);
+}
+.actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 1.5em; }
+.primary, .secondary {
+  display: inline-block; border-radius: var(--radius); padding: 10px 24px; font-weight: 700; text-decoration: none;
+}
+.primary { background: var(--accent); color: #fff; }
+.secondary { border: 1px solid var(--line); color: var(--text); background: var(--raised); }
+figure { margin: 0; }
+figure img { border-radius: var(--radius); border: 1px solid var(--line); }
+figcaption { color: var(--muted); font-size: .8rem; margin-top: 8px; }
+
+/* How it works --------------------------------------------------------------- */
+.pipeline {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; counter-reset: step;
+}
+.pipeline li {
+  position: relative; background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px;
+}
+.pipeline li:not(:last-child)::after {
+  content: "→"; position: absolute; right: -14px; top: 50%; transform: translateY(-50%);
+  color: var(--accent); font-weight: 700;
+}
+.pipeline p { color: var(--muted); font-size: .9rem; margin: 0; }
+.step-num { font-family: var(--mono); color: var(--accent); font-size: .8rem; }
+
+/* What's built --------------------------------------------------------------- */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+.built { margin: 0; display: grid; gap: 14px; }
+.built dt { font-weight: 600; }
+.built dd { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
+.side-image { position: sticky; top: 80px; }
+
+/* Status & team -------------------------------------------------------------- */
+.limits { margin: 0; padding-left: 1.2em; color: var(--muted); }
+.limits li { margin-bottom: .4em; }
+.team { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.team li { background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 16px; }
+
+/* Coming soon ---------------------------------------------------------------- */
+.coming-soon { min-height: 50vh; }
+.coming-soon .lead { max-width: 40rem; }
+
+/* Footer --------------------------------------------------------------------- */
+.footer {
+  padding: 28px max(20px, calc((100% - var(--width)) / 2)); background: var(--sidebar); font-size: .8rem;
+}
+.footer p { max-width: 48rem; }
+
+@media (max-width: 860px) {
+  h1 { font-size: 1.8rem; }
+  .hero, .split { grid-template-columns: minmax(0, 1fr); }
+  .pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pipeline li::after { display: none; }
+  .side-image { position: static; }
+}
+@media (max-width: 520px) {
+  .pipeline { grid-template-columns: minmax(0, 1fr); }
+}
