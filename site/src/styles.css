@@ -6,6 +6,7 @@
   --panel: #142932;
   --raised: #22414b;
   --line: #2b4650;
+  --divider: #4a6b76;     /* lighter rule between page sections */
   --text: #eef3f4;
   --muted: #98abb1;
   --green: #2fbf71;
@@ -59,12 +60,11 @@ p { margin: 0 0 1em; }
 
 /* Layout --------------------------------------------------------------------- */
 main > section { padding-left: max(20px, calc((100% - var(--width)) / 2)); padding-right: max(20px, calc((100% - var(--width)) / 2)); }
-.band { padding-top: 56px; padding-bottom: 56px; border-bottom: 1px solid var(--line); }
-.band:nth-of-type(even) { background: var(--panel); }
+.band { padding-top: 56px; padding-bottom: 56px; border-bottom: 1px solid var(--divider); }
 
 .hero {
   display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 40px; align-items: center;
-  padding-top: 64px; padding-bottom: 64px; background: var(--sidebar); border-bottom: 1px solid var(--line);
+  padding-top: 64px; padding-bottom: 64px; border-bottom: 1px solid var(--divider);
 }
 .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 1.5em; }
 .primary, .secondary {
@@ -110,7 +110,7 @@ figcaption { color: var(--muted); font-size: .8rem; margin-top: 8px; }
 
 /* Footer --------------------------------------------------------------------- */
 .footer {
-  padding: 28px max(20px, calc((100% - var(--width)) / 2)); background: var(--sidebar); font-size: .8rem;
+  padding: 28px max(20px, calc((100% - var(--width)) / 2)); font-size: .8rem;
 }
 .footer p { max-width: 48rem; }
 
