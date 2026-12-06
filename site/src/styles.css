@@ -46,10 +46,6 @@ p { margin: 0 0 1em; }
   background: var(--sidebar); border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; }
-.logo {
-  display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 7px;
-  background: var(--accent); color: #fff; font-weight: 700; font-size: .75rem;
-}
 .brand-name { font-weight: 600; }
 .nav { display: flex; gap: 4px; flex-wrap: wrap; }
 .nav-item {

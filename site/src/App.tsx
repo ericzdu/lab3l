@@ -34,7 +34,6 @@ export default function App() {
     <>
       <header className="topbar">
         <a className="brand" href="#/">
-          <span className="logo">L3</span>
           <span className="brand-name">lab3l</span>
         </a>
         <nav className="nav">
