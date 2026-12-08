@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, CircleCheck, CircleX, Download, Info, LoaderCircle, Play } from "lucide-react";
+import { Fragment, lazy, Suspense, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, CircleCheck, CircleX, Download, Info, LoaderCircle, Play, SquareArrowOutUpRight, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,6 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { PHASE_COLORS, phaseInk, type EpisodeInfo, type Segment } from "../sim/types";
+
+// MuJoCo and three.js load only when someone opens a replay.
+const EpisodePlayer = lazy(() => import("@/components/EpisodePlayer"));
 
 // Every number on this page is computed from the episodes exported for the site
 // (site/public/sim/episodes/index.json, written by export_web_episodes.py), so it
@@ -512,12 +515,14 @@ function EpisodeTable({ episodes, sort, setSort }: {
     return next;
   });
   const allOpen = episodes.every((e) => open.has(e.id));
+  // One replay at a time: each one is a full 3D scene.
+  const [replaying, setReplaying] = useState<string | null>(null);
 
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <SectionTitle title="Episodes"
-          note="Open an episode to see every labeled phase. Sort by any column." />
+          note="Open an episode to see every labeled phase and play its replay. Sort by any column." />
         <Button variant="outline" size="sm" className="mb-4"
           onClick={() => setOpen(allOpen ? new Set() : new Set(episodes.map((e) => e.id)))}>
           {allOpen ? "Close all" : "Open all"}
@@ -572,7 +577,8 @@ function EpisodeTable({ episodes, sort, setSort }: {
                   {expanded && (
                     <TableRow id={detailsId} className="bg-muted/40 hover:bg-muted/40">
                       <TableCell colSpan={COLUMNS.length + 1} className="px-4 pt-1 pb-5 whitespace-normal">
-                        <EpisodeDetails episode={e} />
+                        <EpisodeDetails episode={e} replaying={replaying === e.id}
+                          setReplaying={(on) => setReplaying(on ? e.id : null)} />
                       </TableCell>
                     </TableRow>
                   )}
@@ -596,7 +602,9 @@ function Outcome({ episode: e }: { episode: EpisodeInfo }) {
   );
 }
 
-function EpisodeDetails({ episode: e }: { episode: EpisodeInfo }) {
+function EpisodeDetails({ episode: e, replaying, setReplaying }: {
+  episode: EpisodeInfo; replaying: boolean; setReplaying: (on: boolean) => void;
+}) {
   const facts: [string, ReactNode][] = [
     ["Task", `${taskName(e.task)} (${e.task})`],
     ["Source", `${sourceName(e.source)} (${e.source})`],
@@ -619,11 +627,28 @@ function EpisodeDetails({ episode: e }: { episode: EpisodeInfo }) {
             </div>
           ))}
         </dl>
-        <Button asChild size="sm">
-          <a href={`#/demo?episode=${encodeURIComponent(e.id)}`}><Play aria-hidden="true" />Watch in the demo</a>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => setReplaying(!replaying)}>
+            {replaying ? <><X aria-hidden="true" />Close replay</> : <><Play aria-hidden="true" />Play replay</>}
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <a href={`#/demo?episode=${encodeURIComponent(e.id)}`}><SquareArrowOutUpRight aria-hidden="true" />Open in the demo</a>
+          </Button>
+        </div>
       </div>
 
+      {replaying ? (
+        <div>
+          <h3 className="mb-2 text-sm font-medium">Replay</h3>
+          <Suspense fallback={
+            <p role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+              <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />Loading the player…
+            </p>
+          }>
+            <EpisodePlayer episode={e} />
+          </Suspense>
+        </div>
+      ) : (
       <div>
         <h3 className="mb-2 text-sm font-medium">Phase timeline</h3>
         {/* The table below carries the same information as text. */}
@@ -645,6 +670,7 @@ function EpisodeDetails({ episode: e }: { episode: EpisodeInfo }) {
           <span>0 s</span><span>{e.duration.toFixed(1)} s</span>
         </div>
       </div>
+      )}
 
       <SegmentTable episode={e} />
     </div>

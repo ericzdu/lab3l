@@ -68,6 +68,11 @@ try {
       if (path === "/dataset") {
         await page.getByRole("button", { name: "Open all" }).click();
         await axe(page, `${path} episodes opened (${theme})`);
+        await page.getByRole("button", { name: "Play replay" }).first().click();
+        await page.getByRole("slider", { name: "Replay position" }).waitFor();
+        await page.waitForFunction(() => !document.querySelector('[role="status"] .animate-spin'), null, { timeout: 60000 })
+          .catch(() => {});
+        await axe(page, `${path} replay open (${theme})`);
       }
       if (path === "/login") {
         await page.getByRole("button", { name: "Log in", exact: true }).last().click();
