@@ -357,6 +357,105 @@ def run(sides=SIDES, step=.02, settle=3., workers=None, orientations=ORIENTATION
     return records + gather(refine_point, fine)
 
 
+# HOL-50 drawer: wrist minus handle-bar centre for a palm-down hook (fingers
+# over the bar, middle phalanges curled down behind it), for the LEFT hand;
+# y is mirrored for the right. The bar sits under the middle phalanges, about
+# 17 cm ahead of the wrist site, and 2 cm below the finger axis.
+DRAWER_HOOK = np.array([-.17, .01, .02])
+DRAWER_PATH_POINTS = 13
+
+
+def hook_offset(side):
+    return DRAWER_HOOK * ([1, 1, 1] if side == "left" else [1, -1, 1])
+
+
+def drawer_path(side, name="drawer", points=DRAWER_PATH_POINTS):
+    """Wrist targets that hook `name`'s handle closed and follow it to fully open."""
+    from workspace_scene import ARTICULATED, handle_center
+    travel = ARTICULATED[name]["travel"]
+    return [handle_center(name, opening) + hook_offset(side)
+            for opening in np.linspace(0, travel, points)]
+
+
+def drawer_clearance(controller, side, name="drawer"):
+    """Smallest limit_clearance (m) over the hook pose along the whole pull path."""
+    return min(limit_clearance(controller, side, target) for target in drawer_path(side, name))
+
+
+def drawer_report(name="drawer"):
+    """{side: clearance} for the drawer at its PROPS spot, and the same spot mirrored to the other side."""
+    import workspace_scene as ws
+    from view_dual_arms import setup
+    _, _, controller, _ = setup("human", workspace=True)
+    spot = ws.PROPS[name]["xy"]
+    report = {}
+    try:
+        for side in SIDES:
+            # Put the cabinet in front of that hand (mirror y) for the comparison.
+            ws.PROPS[name]["xy"] = (spot[0], abs(spot[1]) * (1 if side == "left" else -1))
+            report[side] = {"xy": list(ws.PROPS[name]["xy"]), "clearance": drawer_clearance(controller, side, name)}
+    finally:
+        ws.PROPS[name]["xy"] = spot
+    return report
+
+
+# block_in_drawer (left hand), used by scripted_drawer.py too. Block minus
+# wrist for the palm-down pick: scripted_prop_tasks.GRASP_OFFSET with the
+# wrist 5 mm further toward +y (at the block's task start the default lets
+# the fingers close just past it; this lands the thumb on it first, as on
+# the usual block spot; works over +/-5 mm of spot and offset). And where the
+# block goes in the drawer: centre offset from the drawer body (x, y), 7 mm
+# from the inner front wall; further in is beyond the arm's low reach.
+DRAWER_BLOCK_GRASP = np.array([.10, -.035, -.03])
+DRAWER_BLOCK_PLACE = np.array([-.047, -.03])
+
+
+def drawer_extended_outline(name="drawer"):
+    """(x_min, x_max, y_min, y_max) of a drawer cabinet plus its fully open drawer and handle."""
+    from workspace_scene import ARTICULATED, PROPS, handle_center
+    geometry = ARTICULATED[name]
+    x, y = PROPS[name]["xy"]
+    depth, width, _ = geometry["cabinet"]
+    front = handle_center(name, geometry["travel"])[0] - geometry["handle"]["radius"]
+    return front, x + depth / 2, y - width / 2, y + width / 2
+
+
+def block_in_drawer_report(task="block_in_drawer", name="drawer"):
+    """Reach and clearances for block_in_drawer's block (left hand), as the scripted demo moves it.
+
+    pick: the palm-down grasp over the block's task start, and lifted clear
+    of the drawer front; place: the block set on the bottom of the fully
+    open drawer at DRAWER_BLOCK_PLACE, and above it. Also the
+    gap from the block to the open drawer's outline and to the tray.
+    """
+    import workspace_scene as ws
+    from scripted_prop_tasks import GRASP_OFFSET
+    from view_dual_arms import setup
+    side = ws.TASKS[task].get("hand", "left")
+    with ws.task_layout(task):
+        _, _, controller, _ = setup("human", workspace=True)
+        block = ws.object_start("block")
+        half = ws.object_half_height("block")
+        grasp = block - DRAWER_BLOCK_GRASP
+        lift = ws.drawer_front_top(name) - ws.TABLE_TOP + .02   # block bottom clears the drawer front
+        pick = min(limit_clearance(controller, side, target)
+                   for target in (grasp, grasp + [0, 0, .08], grasp + [0, 0, lift]))
+        travel = ws.ARTICULATED[name]["travel"]
+        bottom = ws.drawer_origin(name) + ws.drawer_interior(name)[0] - [travel, 0, 0]
+        resting = bottom + [*DRAWER_BLOCK_PLACE, half + .006]
+        held = np.asarray(GRASP_OFFSET)
+        place = min(limit_clearance(controller, side, target)
+                    for target in (resting - held, resting - held + [0, 0, .08]))
+        x0, x1, y0, y1 = drawer_extended_outline(name)
+        gap_x = max(x0 - (block[0] + half), (block[0] - half) - x1, 0)
+        gap_y = max(y0 - (block[1] + half), (block[1] - half) - y1, 0)
+        from workspace_scene import TRAY_CENTER, TRAY_HALF_EXTENTS
+        tray_gap = (block[1] - half) - (TRAY_CENTER[1] + TRAY_HALF_EXTENTS[1])
+    return {"side": side, "block_start": [round(float(v), 3) for v in block[:2]],
+            "pick_clearance": pick, "place_clearance": place,
+            "drawer_gap": float(np.hypot(gap_x, gap_y)), "tray_gap": float(tray_gap)}
+
+
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -366,6 +465,10 @@ def parse_args(argv=None):
                         help="Max sim seconds per target; stops early once the wrist is still (default 3)")
     parser.add_argument("--workers", type=int, default=0, help="Processes (default: CPU count - 1)")
     parser.add_argument("--json", help="Write every grid point and the summary to this file")
+    parser.add_argument("--drawer", action="store_true",
+                        help="Only check the HOL-50 drawer's hook pose along its pull path, per hand")
+    parser.add_argument("--block-in-drawer", action="store_true",
+                        help="Only check block_in_drawer's block: pick reach, place reach, clearances")
     args = parser.parse_args(argv)
     if not np.isfinite(args.step) or not .005 <= args.step <= .1:
         parser.error("--step must be between 0.005 and 0.1")
@@ -378,6 +481,22 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
+    if args.block_in_drawer:
+        row = block_in_drawer_report()
+        verdict = "OK" if row["pick_clearance"] >= MIN_CLEARANCE else "too close to a limit"
+        print(f"{row['side']} hand, block at {row['block_start']}: pick clearance "
+              f"{row['pick_clearance'] * 100:.1f} cm ({verdict}; needs {MIN_CLEARANCE * 100:.0f} cm)")
+        print(f"  placing it in the open drawer: clearance {row['place_clearance'] * 100:.1f} cm "
+              f"(the arm's low reach; above 0 means never clipped)")
+        print(f"  gap to the open drawer {row['drawer_gap'] * 100:.1f} cm, to the tray {row['tray_gap'] * 100:.1f} cm")
+        return row
+    if args.drawer:
+        report = drawer_report()
+        for side, row in report.items():
+            verdict = "OK" if row["clearance"] >= MIN_CLEARANCE else "too close to a limit"
+            print(f"{side} hand, cabinet at {row['xy']}: smallest clearance along the pull "
+                  f"{row['clearance'] * 100:.1f} cm ({verdict}; needs {MIN_CLEARANCE * 100:.0f} cm)")
+        return report
     sides = SIDES if args.side == "both" else (args.side,)
     started = time.monotonic()
     records = run(sides, args.step, args.settle, args.workers or None)
