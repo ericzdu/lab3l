@@ -2,7 +2,7 @@
 //
 // - axe-core (WCAG 2.0/2.1/2.2 A and AA rules) on every page, in light and dark
 //   themes, plus the states that only appear after interaction: an opened episode,
-//   the display settings, the login form with errors.
+//   the display settings, the login form with errors, the demo's webcam mode.
 // - Keyboard: "Skip to main content" is the first Tab stop and works; changing
 //   page moves focus to the new page's heading.
 // - Reflow: no sideways scrolling at 320 px wide with the largest text size.
@@ -73,6 +73,12 @@ try {
         await page.waitForFunction(() => !document.querySelector('[role="status"] .animate-spin'), null, { timeout: 60000 })
           .catch(() => {});
         await axe(page, `${path} replay open (${theme})`);
+      }
+      if (path === "/demo") {
+        await page.getByRole("radio", { name: "Use your webcam" }).click();
+        await page.getByRole("button", { name: "Start camera" }).waitFor();
+        await page.waitForTimeout(400); // let the selected toggle's color transition finish
+        await axe(page, `${path} webcam mode (${theme})`);
       }
       if (path === "/login") {
         await page.getByRole("button", { name: "Log in", exact: true }).last().click();

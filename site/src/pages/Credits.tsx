@@ -31,6 +31,7 @@ const MODELS = [
 
 const SOFTWARE = [
   ["MuJoCo", "https://mujoco.org", "Apache License 2.0"],
+  ["MediaPipe Hand Landmarker", "https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker", "Apache License 2.0"],
   ["three.js", "https://threejs.org", "MIT License"],
   ["React", "https://react.dev", "MIT License"],
   ["shadcn/ui", "https://ui.shadcn.com", "MIT License"],

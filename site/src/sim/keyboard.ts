@@ -53,6 +53,9 @@ export class KeyboardControl {
   private objectBodies = new Map<number, string>();
   private gripIds: Record<Side, { j3: number; j0: number }[]>;
   private pending = 0;
+  /** Increases on every reset, so other controllers (webcam) can notice one. */
+  resets = 0;
+  private home: Record<Side, number[]> = { left: [0, 0, 0], right: [0, 0, 0] };
 
   constructor(private mj: MainModule, private model: MjModel, private data: MjData, private meta: SceneMeta) {
     for (const side of SIDES) {
@@ -89,10 +92,37 @@ export class KeyboardControl {
       data.mocap_pos.set(data.xpos.subarray(s.wrist_body * 3, s.wrist_body * 3 + 3), s.goal_mocap * 3);
       data.mocap_quat.set(data.xquat.subarray(s.wrist_body * 4, s.wrist_body * 4 + 4), s.goal_mocap * 4);
       data.eq_active[s.drive_weld] = 1;
+      this.home[side] = Array.from(data.mocap_pos.subarray(s.goal_mocap * 3, s.goal_mocap * 3 + 3));
     }
     this.previous.clear();
     this.speeds.clear();
     this.pending = 0;
+    this.resets += 1;
+  }
+
+  /** A wrist's goal: world position and orientation quaternion (w, x, y, z). */
+  goal(side: Side): { pos: number[]; quat: number[] } {
+    const m = this.meta.sides[side].goal_mocap;
+    return {
+      pos: Array.from(this.data.mocap_pos.subarray(m * 3, m * 3 + 3)),
+      quat: Array.from(this.data.mocap_quat.subarray(m * 4, m * 4 + 4)),
+    };
+  }
+
+  /** Where a wrist's goal starts after a reset. */
+  homeGoal(side: Side): number[] {
+    return [...this.home[side]];
+  }
+
+  setGoal(side: Side, pos: number[], quat: number[]) {
+    const m = this.meta.sides[side].goal_mocap;
+    this.data.mocap_pos.set(pos, m * 3);
+    this.data.mocap_quat.set(normalize(quat), m * 4);
+  }
+
+  /** Close or open one hand (the keyboard's F / O do both). */
+  setFist(side: Side, closed: boolean) {
+    this.requestFist(side, closed);
   }
 
   /** Handle a key (lower-case, from keydown); returns true if it was a control key. */

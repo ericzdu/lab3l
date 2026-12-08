@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CONTROL_KEYS, KeyboardControl, type KeyboardStatus } from "../sim/keyboard";
 import { loadEpisodeFrames, loadEpisodeIndex, loadScene, type LoadedScene } from "../sim/loader";
 import { SceneRenderer } from "../sim/renderer";
-import { PHASE_COLORS, phaseInk, type EpisodeInfo } from "../sim/types";
-import { Circle, CircleCheck, CircleX, Keyboard, LoaderCircle, MousePointerClick, Pause, Play, RotateCcw } from "lucide-react";
+import { PHASE_COLORS, phaseInk, SIDES, type EpisodeInfo } from "../sim/types";
+import { WebcamControl, type WebcamStatus } from "../sim/webcam";
+import type * as Tracking from "../sim/handTracker";
+import { Camera, CameraOff, Circle, CircleCheck, CircleX, Crosshair, Keyboard, LoaderCircle, MousePointerClick, Pause, Play, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -34,7 +36,13 @@ const KEYS: [string, string][] = [
   ["Space", "Pause"],
 ];
 
-type Mode = "replay" | "keyboard";
+const WEBCAM_KEYS: [string, string][] = [
+  ["H", "Reset"],
+  ["Space", "Pause"],
+];
+
+type Mode = "replay" | "keyboard" | "webcam";
+type CameraState = "off" | "starting" | "on";
 
 // Segmented control look (shadcn tabs) for single-choice toggle groups.
 const SEGMENTED = "h-auto max-w-full flex-wrap gap-0 rounded-lg bg-muted p-[3px]";
@@ -50,6 +58,11 @@ export default function Demo() {
   const sceneRef = useRef<LoadedScene | null>(null);
   const controlRef = useRef<KeyboardControl | null>(null);
   const framesRef = useRef<Float32Array | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const overlayRef = useRef<HTMLCanvasElement>(null);
+  const trackingRef = useRef<typeof Tracking | null>(null);
+  const trackerRef = useRef<Tracking.HandTracker | null>(null);
+  const webcamRef = useRef<WebcamControl | null>(null);
   // Reduced motion: replays wait for the play button instead of starting on their own.
   const startPlaying = useMemo(() => !motionReduced(), []);
   const playRef = useRef({ time: 0, playing: startPlaying, speed: 1 });
@@ -69,6 +82,11 @@ export default function Demo() {
   const [focused, setFocused] = useState(false);
   const [sceneVersion, setSceneVersion] = useState(0);
   const touchOnly = useMemo(() => window.matchMedia("(pointer: coarse)").matches, []);
+  const webcamAvailable = useMemo(() => !!navigator.mediaDevices?.getUserMedia, []);
+  const [camera, setCamera] = useState<CameraState>("off");
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [webcamStatus, setWebcamStatus] = useState<WebcamStatus | null>(null);
+  const [videoAspect, setVideoAspect] = useState(4 / 3);
 
   // Dev server only: lets a test script read the live simulation.
   if (import.meta.env.DEV) Object.assign(window, { __demo: { sceneRef, controlRef, rendererRef } });
@@ -157,17 +175,57 @@ export default function Demo() {
     };
   }, [episode]);
 
-  // Keyboard control: whenever that mode is on for a loaded scene.
+  // Live control (keys or webcam): whenever one of those modes is on for a loaded scene.
   useEffect(() => {
     const scene = sceneRef.current;
-    if (mode !== "keyboard" || !scene) {
+    if (mode === "replay" || !scene) {
       controlRef.current = null;
+      webcamRef.current = null;
       setStatus(null);
       return;
     }
     controlRef.current = new KeyboardControl(scene.mj, scene.model, scene.data, scene.meta);
+    webcamRef.current = mode === "webcam" ? new WebcamControl(controlRef.current) : null;
     setStatus(controlRef.current.status());
   }, [mode, sceneVersion]);
+
+  const stopCamera = useCallback(() => {
+    trackerRef.current?.stop();
+    trackerRef.current = null;
+    setCamera("off");
+    setWebcamStatus(null);
+    const overlay = overlayRef.current;
+    overlay?.getContext("2d")?.clearRect(0, 0, overlay.width, overlay.height);
+  }, []);
+
+  const startCamera = async () => {
+    if (camera !== "off" || !videoRef.current) return;
+    setCamera("starting");
+    setCameraError(null);
+    try {
+      trackingRef.current ??= await import("../sim/handTracker");
+      const tracker = await trackingRef.current.HandTracker.start(videoRef.current);
+      // The mode may have changed while the camera was starting.
+      if (!videoRef.current) {
+        tracker.stop();
+        return;
+      }
+      trackerRef.current = tracker;
+      const video = videoRef.current;
+      if (video.videoWidth && video.videoHeight) setVideoAspect(video.videoWidth / video.videoHeight);
+      webcamRef.current?.recenter();
+      setCamera("on");
+    } catch (e) {
+      setCameraError(e instanceof Error ? e.message : String(e));
+      setCamera("off");
+    }
+  };
+
+  // The camera is only on in webcam mode, and always off when leaving the page.
+  useEffect(() => {
+    if (mode !== "webcam") stopCamera();
+  }, [mode, stopCamera]);
+  useEffect(() => stopCamera, [stopCamera]);
 
   // One loop for physics/replay and drawing.
   useEffect(() => {
@@ -181,7 +239,18 @@ export default function Demo() {
       const scene = sceneRef.current, renderer = rendererRef.current;
       if (!scene || !renderer) return;
       const control = controlRef.current;
-      if (mode === "keyboard" && control) {
+      if (mode === "webcam" && control) {
+        const webcam = webcamRef.current, tracker = trackerRef.current;
+        const tracked = tracker?.detect(now) ?? null;
+        if (tracked && overlayRef.current) trackingRef.current?.drawHands(overlayRef.current, tracked);
+        webcam?.update(tracked, now);
+        control.advance(dt);
+        if (now - lastUi > 200) {
+          setStatus(control.status());
+          setWebcamStatus(tracker && webcam ? webcam.status(now) : null);
+          lastUi = now;
+        }
+      } else if (mode === "keyboard" && control) {
         control.advance(dt);
         if (now - lastUi > 200) {
           setStatus(control.status());
@@ -209,7 +278,8 @@ export default function Demo() {
 
   const onKeyDown = useCallback((event: React.KeyboardEvent) => {
     const key = event.key.toLowerCase();
-    if (mode !== "keyboard" || !controlRef.current || !CONTROL_KEYS.has(key)) return;
+    if (mode === "replay" || !controlRef.current || !CONTROL_KEYS.has(key)) return;
+    if (mode === "webcam" && key !== "h" && key !== " ") return;
     event.preventDefault();
     controlRef.current.key(key);
     setStatus(controlRef.current.status());
@@ -260,6 +330,9 @@ export default function Demo() {
           <ToggleGroupItem value="keyboard" disabled={touchOnly} title={touchOnly ? "Needs a keyboard" : undefined} className={SEGMENT}>
             <Keyboard aria-hidden="true" />Drive it yourself
           </ToggleGroupItem>
+          <ToggleGroupItem value="webcam" disabled={!webcamAvailable} title={webcamAvailable ? undefined : "Needs a browser that can use a webcam"} className={SEGMENT}>
+            <Camera aria-hidden="true" />Use your webcam
+          </ToggleGroupItem>
         </ToggleGroup>
         <p className="text-sm text-muted-foreground">{TASKS.find((t) => t.id === task)!.text}.</p>
       </div>
@@ -269,11 +342,12 @@ export default function Demo() {
           <div
             className={cn(
               "relative overflow-hidden rounded-xl border bg-muted shadow-sm",
-              mode === "keyboard" && "has-[canvas:focus]:ring-2 has-[canvas:focus]:ring-ring",
+              mode !== "replay" && "has-[canvas:focus]:ring-2 has-[canvas:focus]:ring-ring",
             )}
             onKeyDown={onKeyDown}
           >
-            <canvas ref={canvasRef} tabIndex={0} aria-label={mode === "keyboard" ? "Simulation view. Use the keys listed under Keys to move the hands." : "Simulation view"} className="sim-canvas block w-full outline-none"
+            <canvas ref={canvasRef} tabIndex={0} aria-label={mode === "keyboard" ? "Simulation view. Use the keys listed under Keys to move the hands."
+              : mode === "webcam" ? "Simulation view, driven by your hands on the webcam." : "Simulation view"} className="sim-canvas block w-full outline-none"
               onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} />
             {(loading || error) && (
               <div role={error ? "alert" : "status"} className={cn(
@@ -305,7 +379,17 @@ export default function Demo() {
                 Overview
               </Button>
             </div>
-            {mode === "keyboard" && status?.paused && (
+            {mode === "webcam" && (
+              <div
+                className={cn("absolute bottom-2.5 left-2.5 w-32 overflow-hidden rounded-md border bg-black shadow-sm sm:w-44", camera !== "on" && "hidden")}
+                style={{ aspectRatio: videoAspect }}
+              >
+                {/* Mirrored, so it reads like a mirror; tracking reads the unmirrored frames. */}
+                <video ref={videoRef} aria-label="Your webcam, mirrored" className="absolute inset-0 size-full -scale-x-100 object-fill" muted playsInline />
+                <canvas ref={overlayRef} width={320} height={Math.round(320 / videoAspect)} aria-hidden="true" className="absolute inset-0 size-full" />
+              </div>
+            )}
+            {mode !== "replay" && status?.paused && (
               <Badge variant="secondary" className="absolute top-2.5 left-2.5 border bg-background/80">
                 <Pause aria-hidden="true" />Paused
               </Badge>
@@ -398,6 +482,84 @@ export default function Demo() {
                   </p>
                 </>
               )
+            )}
+
+            {mode === "webcam" && (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-semibold">Webcam</h3>
+                  {camera === "on" ? (
+                    <Button variant="outline" size="sm" onClick={stopCamera}><CameraOff aria-hidden="true" />Stop camera</Button>
+                  ) : (
+                    <Button size="sm" onClick={startCamera} disabled={camera === "starting" || busy}>
+                      {camera === "starting"
+                        ? <><LoaderCircle className="animate-spin" aria-hidden="true" />Starting…</>
+                        : <><Camera aria-hidden="true" />Start camera</>}
+                    </Button>
+                  )}
+                </div>
+                {cameraError && <p role="alert" className="text-destructive">{cameraError}</p>}
+                {camera === "on" && webcamStatus && (
+                  <dl className="space-y-1.5">
+                    {SIDES.map((side) => {
+                      const hand = webcamStatus.hands[side];
+                      return (
+                        <Fact key={side} name={`${side === "left" ? "Left" : "Right"} hand`}>
+                          {hand.tracked ? <span className="text-success">Tracking</span> : <span className="text-muted-foreground">Not seen</span>}
+                          {" · "}{hand.fist ? "Fist" : "Open"}
+                        </Fact>
+                      );
+                    })}
+                  </dl>
+                )}
+                {status && (
+                  <>
+                    {(status.holding.left || status.holding.right) && (
+                      <p>Holding {label((status.holding.left ?? status.holding.right)!)}</p>
+                    )}
+                    <ul className="space-y-1">
+                      {status.steps.map((s) => (
+                        <li key={s.name} className={cn("flex items-center gap-2", s.onTarget ? "text-success" : "text-muted-foreground")}>
+                          {s.onTarget ? <CircleCheck className="size-4" aria-hidden="true" /> : <Circle className="size-4" aria-hidden="true" />}
+                          <span className="sr-only">{s.onTarget ? "Done:" : "Not yet:"}</span>
+                          {label(s.object)} on target
+                        </li>
+                      ))}
+                    </ul>
+                    {status.complete && <Badge role="status" className="bg-success/15 text-success"><CircleCheck aria-hidden="true" />Task complete</Badge>}
+                  </>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" disabled={camera !== "on"} onClick={() => webcamRef.current?.recenter()}
+                    title="Use where your hands are now as the starting point">
+                    <Crosshair aria-hidden="true" />Recenter
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => controlRef.current?.reset()}>
+                    <RotateCcw aria-hidden="true" />Reset
+                  </Button>
+                </div>
+
+                <Separator />
+                <h3 className="font-semibold">How to drive</h3>
+                <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+                  <li>Hold your hands up, palms toward the camera. Your left hand drives the left robot hand.</li>
+                  <li>Move a hand to move that robot hand: sideways, up and down, and toward or away from the camera.</li>
+                  <li>Turn your hand to turn the robot's wrist.</li>
+                  <li>Make a fist to close the robot hand and grab; open it to let go.</li>
+                  <li>To reposition without moving the robot, drop a hand out of view and bring it back.</li>
+                </ul>
+                <dl className="space-y-1 text-xs">
+                  {WEBCAM_KEYS.map(([k, text]) => (
+                    <div key={k} className="flex items-baseline gap-2.5">
+                      <dt className="min-w-[4.5rem]"><Kbd>{k}</Kbd></dt>
+                      <dd className="text-muted-foreground">{text} (click the view first)</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Your camera is processed in this browser only. Nothing is uploaded or saved.
+                </p>
+              </>
             )}
 
             {mode === "keyboard" && (

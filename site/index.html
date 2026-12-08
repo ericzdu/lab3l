@@ -6,6 +6,9 @@
     <meta name="description" content="lab3l: Apple Vision Pro teleoperation of simulated Shadow Hands, recording labeled demonstrations for robot learning." />
     <link rel="icon" href="data:," />
     <meta name="color-scheme" content="light dark" />
+    <!-- The page only talks to its own site. Among other things this stops
+         MediaPipe's built-in usage logging (webcam mode) from reaching Google. -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' blob: data:" />
     <title>lab3l</title>
     <script>
       // Apply saved display preferences before the first paint (see src/lib/preferences.ts).
