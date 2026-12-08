@@ -1,104 +1,84 @@
+import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
 const base = import.meta.env.BASE_URL;
 
-const PIPELINE = [
-  { title: "Vision Pro", text: "Hand and wrist tracking streamed live from Apple Vision Pro." },
-  { title: "Retargeting", text: "Human finger bend, thumb opposition and wrist pose mapped to robot joints." },
-  { title: "Simulation", text: "Two Shadow Hands on human-shaped arms act on a tabletop in MuJoCo." },
-  { title: "Demonstrations", text: "Every attempt saved as HDF5 with video, phases and a success label." },
-];
-
-const BUILT = [
-  ["Live teleoperation", "Vision Pro tracking drives both Shadow Hands and arms in real time; keyboard control works without a headset."],
-  ["Scored tabletop tasks", "cup_to_tray, apple_to_plate, block_to_plate, block_on_big_block and set_the_table, each checked automatically."],
-  ["Labeled recordings", "Robot state, raw tracking input, object poses, contacts and video, labeled with phases and success or failure."],
-  ["lab3l Studio", "A browser control room to connect, calibrate, record and review each attempt with its video and phase timeline."],
-  ["Headset view", "The rendered simulation streamed back into the Vision Pro, so the operator never looks at the laptop."],
-  ["Real 3D objects", "Objects photographed and converted to 3D with SAM 3D, imported with real size, mass and collision shape."],
-  ["Randomized layouts", "Seeded variation of object placement, mass and friction between episodes, stored with every recording."],
-  ["Episode audit", "Checks recorded episodes and selects the ones fit for training a policy."],
-];
-
-const LIMITS = [
-  "Shoulders are fixed, which limits how far the arms reach.",
-  "Finger spread and thumb rotation are not retargeted yet; grasps can use an optional, clearly flagged grasp assist.",
-  "Success and phase labels are heuristics, not yet checked against human labels.",
-  "This is simulation driven by human tracking. No policy has been trained on the data yet.",
+const WORKFLOW = [
+  { title: "Capture", text: "Egocentric hand tracking from Apple Vision Pro." },
+  { title: "Retarget", text: "Hand motion mapped to robot joints." },
+  { title: "Simulate", text: "Robot arms act it out in MuJoCo." },
+  { title: "Label", text: "Each demonstration saved as a labeled example." },
 ];
 
 const TEAM = ["Eric Du", "Aadya Ganjigunta", "Helena Huang", "Kyle Ehrenreich", "Nick Tiesi", "Emma Zhang"];
 
+function Section({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
+  return (
+    <section className="border-t">
+      <div className={`mx-auto max-w-6xl px-6 py-14 ${className ?? ""}`}>
+        <h2 className="mb-6 text-2xl font-semibold tracking-tight">{title}</h2>
+        {children}
+      </div>
+    </section>
+  );
+}
+
 export default function Home() {
   return (
     <>
-      <section className="hero">
-        <div className="hero-text">
-          <p className="eyebrow">Holos Team 1</p>
-          <h1>Teleoperating robot hands with Apple Vision Pro</h1>
-          <p className="lead">
-            lab3l turns a person's hand movements into robot demonstrations. An operator wearing a Vision Pro
-            controls two simulated Shadow Hands in real time, and every attempt is recorded as a labeled
-            example for training robot manipulation policies.
+      <section className="mx-auto grid max-w-6xl items-center gap-10 px-6 py-16 md:grid-cols-[5fr_6fr]">
+        <div>
+          <Badge variant="secondary" className="mb-4 font-mono">Holos Team 1</Badge>
+          <h1 className="text-4xl font-semibold tracking-tight text-balance md:text-5xl">
+            Teleoperating robot hands with Apple Vision Pro
+          </h1>
+          <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
+            Our project, lab3l, matches real-time demonstrations to robot arm simulation using egocentric video
+            captures. The recorded demonstrations will be labeled as examples for training robot manipulation
+            policies.
           </p>
-          <div className="actions">
-            <a className="primary" href="#/demo">Try it in your browser</a>
-            <a className="secondary" href="https://github.com/ericzdu/lab3l">Source on GitHub</a>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Button asChild size="lg">
+              <a href="#/demo">Try it in your browser <ArrowRight /></a>
+            </Button>
+            <Button asChild size="lg" variant="outline">
+              <a href="https://github.com/ericzdu/lab3l">Source on GitHub <ArrowUpRight /></a>
+            </Button>
           </div>
         </div>
-        <figure className="hero-image">
-          <img src={`${base}img/hero.jpg`} alt="Two simulated Shadow Hands above a table with an apple, a plate, a block and a tray, seen from the operator's point of view." />
-          <figcaption>The operator's view of the set_the_table task in simulation.</figcaption>
+        <figure>
+          <img className="w-full rounded-xl border shadow-sm" src={`${base}img/hero.jpg`} alt="Two simulated Shadow Hands above a table with an apple, a plate, a block and a tray, seen from the operator's point of view." />
+          <figcaption className="mt-2 text-xs text-muted-foreground">The operator's view of the set_the_table task in simulation.</figcaption>
         </figure>
       </section>
 
-      <section className="band">
-        <h2>How it works</h2>
-        <ol className="pipeline">
-          {PIPELINE.map((step, i) => (
+      <Section title="Workflow">
+        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {WORKFLOW.map((step, i) => (
             <li key={step.title}>
-              <span className="step-num">{i + 1}</span>
-              <h3>{step.title}</h3>
-              <p>{step.text}</p>
+              <Card className="h-full gap-2">
+                <CardHeader>
+                  <span className="font-mono text-xs text-muted-foreground">0{i + 1}</span>
+                  <CardTitle>{step.title}</CardTitle>
+                  <CardDescription>{step.text}</CardDescription>
+                </CardHeader>
+              </Card>
             </li>
           ))}
         </ol>
-      </section>
+      </Section>
 
-      <section className="band split">
-        <div>
-          <h2>What's built</h2>
-          <dl className="built">
-            {BUILT.map(([name, text]) => (
-              <div key={name}>
-                <dt>{name}</dt>
-                <dd>{text}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <figure className="side-image">
-          <img src={`${base}img/overview.jpg`} alt="Overview of the simulated workspace: two human-shaped robot arms with Shadow Hands reaching over a table." />
-          <figcaption>Human-shaped arms with Shadow Hands over the tabletop workspace.</figcaption>
-        </figure>
-      </section>
-
-      <section className="band">
-        <h2>Status</h2>
-        <p>A working prototype, not a validated controller or a trained policy. Known limits:</p>
-        <ul className="limits">
-          {LIMITS.map((limit) => (
-            <li key={limit}>{limit}</li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="band">
-        <h2>Team</h2>
-        <ul className="team">
+      <Section title="Team">
+        <ul className="flex flex-wrap gap-2">
           {TEAM.map((name) => (
-            <li key={name}>{name}</li>
+            <li key={name}>
+              <Badge variant="outline" className="px-3 py-1 text-sm font-normal">{name}</Badge>
+            </li>
           ))}
         </ul>
-      </section>
+      </Section>
     </>
   );
 }

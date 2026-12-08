@@ -36,6 +36,9 @@ jobs:
           cache-dependency-path: site/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      # Accessibility: axe-core (WCAG 2.2 AA), keyboard, reflow and reduced-motion checks.
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm a11y
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

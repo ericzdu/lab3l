@@ -5,7 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="lab3l: Apple Vision Pro teleoperation of simulated Shadow Hands, recording labeled demonstrations for robot learning." />
     <link rel="icon" href="data:," />
+    <meta name="color-scheme" content="light dark" />
     <title>lab3l</title>
+    <script>
+      // Apply saved display preferences before the first paint (see src/lib/preferences.ts).
+      (function () {
+        var p = {};
+        try { p = JSON.parse(localStorage.getItem("lab3l-preferences") || "{}"); } catch (e) {}
+        var r = document.documentElement, m = function (q) { return window.matchMedia(q).matches; };
+        var theme = p.theme || "system";
+        if (theme === "dark" || (theme === "system" && m("(prefers-color-scheme: dark)"))) r.classList.add("dark");
+        r.dataset.text = p.textSize || "default";
+        r.dataset.motion = (p.reduceMotion == null ? m("(prefers-reduced-motion: reduce)") : p.reduceMotion) ? "reduce" : "full";
+        r.dataset.links = p.underlineLinks ? "underline" : "auto";
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

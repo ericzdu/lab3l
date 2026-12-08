@@ -9,7 +9,7 @@ const PLANE = 0, SPHERE = 2, CAPSULE = 3, ELLIPSOID = 4, CYLINDER = 5, BOX = 6, 
 const TEX_ROLE_RGB = 1;
 const N_TEX_ROLE = 10;
 const VISIBLE_GROUPS = 3; // groups 0-2, like MuJoCo's viewer; group 3 holds collision geoms
-const BACKGROUND = 0x1b333c; // site --bg, until the sky has loaded
+const BACKGROUND = 0x262626; // neutral grey, until the sky has loaded
 // Sunny sky: Poly Haven "Kloofendal 48d Partly Cloudy (Pure Sky)", CC0.
 const SKY_URL = `${import.meta.env.BASE_URL}sim/env/kloofendal_48d_partly_cloudy_puresky_1k.hdr`;
 // three.js environments are Y-up; MuJoCo is Z-up. Turning the sky +90 degrees
