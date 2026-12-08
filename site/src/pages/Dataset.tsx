@@ -677,7 +677,7 @@ function EpisodeDetails({ episode: e, replaying, setReplaying }: {
   );
 }
 
-function SegmentTable({ episode: e }: { episode: EpisodeInfo }) {
+export function SegmentTable({ episode: e }: { episode: EpisodeInfo }) {
   const row = (s: Segment, i: number) => (
     <TableRow key={i} className="hover:bg-transparent">
       <TableCell className="tabular-nums text-muted-foreground">{i + 1}</TableCell>

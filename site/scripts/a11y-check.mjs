@@ -14,7 +14,7 @@ import { preview } from "vite";
 import { chromium } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";
 
-const PAGES = ["/", "/demo", "/gallery", "/dataset", "/login", "/credits", "/accessibility"];
+const PAGES = ["/", "/demo", "/gallery", "/dataset", "/import", "/login", "/credits", "/accessibility"];
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const failures = [];
 let checks = 0;

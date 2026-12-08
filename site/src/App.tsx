@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 
 // The demo pulls in three.js and MuJoCo (WebAssembly): load it only when opened.
 const Demo = lazy(() => import("./pages/Demo"));
+const Import = lazy(() => import("./pages/Import"));
 
 // Hash routes (#/gallery) so every page works on GitHub Pages without a
 // server-side fallback for deep links. A route may carry a query: #/demo?episode=…
@@ -19,6 +20,7 @@ const NAV = [
   { path: "/", label: "Overview", title: "lab3l", component: Home },
   { path: "/demo", label: "Demo", title: "Demo · lab3l", component: Demo },
   { path: "/gallery", label: "Gallery", title: "Gallery · lab3l", component: Gallery },
+  { path: "/import", label: "Import", title: "Import · lab3l", component: Import },
   { path: "/dataset", label: "Dataset", title: "Dataset · lab3l", component: Dataset },
 ] as const;
 const OTHER = [

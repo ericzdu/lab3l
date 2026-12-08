@@ -15,6 +15,7 @@
     "@mujoco/mujoco": "3.15.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "h5wasm": "^0.11.0",
     "lucide-react": "^1.88.0",
     "radix-ui": "^1.8.4",
     "react": "^19.3.1",
