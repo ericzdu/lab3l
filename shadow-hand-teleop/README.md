@@ -307,6 +307,9 @@ datasets under its own name (`scene/<prop>_pose`, `contacts/hand_<prop>`,
 | `set_the_table` | left | apple AND block on the plate at the end, in either order |
 | `<task>_real` | left | the same four tasks with real 3D models (`--props real`; see *Real 3D objects*) |
 | `sam_apple_to_plate`, `banana_to_plate` | left | the team's SAM 3D apple / banana onto the plate (`--props sam`) |
+| `open_drawer`, `close_drawer` | left | drawer at least 70% open / within 1 cm of closed, released, at rest (see *Drawer tasks*) |
+| `block_in_drawer` | left | in order: open the drawer, put the block in it, close it; scored on the end state: drawer closed, block resting inside, released, at rest (see *Drawer tasks*) |
+| `block_to_drawer` | left | its middle step alone: the drawer starts open; block resting inside it, released, at rest |
 
 ```bash
 ./run_human_arms.command --task set_the_table
@@ -371,6 +374,87 @@ robot or anatomical model. The human variant now accepts full 180-degree
 orientation targets, with no ball-joint cone limit on its virtual wrist;
 this does not represent anatomical wrist bending or a physical robot's range.
 Older Panda/spherical variants retain their original limits.
+
+### Drawer tasks (HOL-50)
+
+A cabinet with one sliding drawer (`"drawer"` in `PROPS`, type
+`articulated`) sits on the left half of the table, in front of the **left
+hand**, with its handle facing you. `open_drawer` starts with it closed and
+succeeds when it is pulled at least 70% of its 12 cm travel open, let go and
+at rest; `close_drawer` starts fully open and succeeds when it is pushed to
+within 1 cm of closed, let go and at rest. H puts the drawer back to the
+task's start, and E refuses to start until it is there (within 5 mm).
+
+```bash
+.venv/bin/python scripts/scripted_drawer.py --task open_drawer      # scripted demo (--viewer to watch)
+.venv/bin/python scripts/scripted_drawer.py --task close_drawer
+.venv/bin/python scripts/scripted_drawer.py --task block_in_drawer  # open, block in, close
+./run_live_human_arms.command --auto-recenter --task open_drawer   # live; or pick it in Studio
+./run_live_human_arms.command --auto-recenter --task block_in_drawer
+.venv/bin/python scripts/check_reach.py --drawer                   # reach margin along the pull
+.venv/bin/python scripts/check_reach.py --block-in-drawer          # block pick/place reach and gaps
+```
+
+All three scripted demos label SUCCESS (confidence 1.00, 1.00, 0.99). The
+open/close confidence measures how far past the threshold the drawer ends,
+relative to the travel left on that side (`travel_margin`): fully open or
+fully shut scores 1. Tips for live recording:
+
+- **Open:** use the left hand, palm down. Curl your fingers into a hook,
+  bring them over the handle bar from above, drop the fingertips behind it
+  and pull straight back toward you. You do not need your thumb; the drawer
+  needs well under 1 N. Lift your fingers out before opening the hand, or
+  they push the drawer back in.
+- **Close:** make a fist and push the drawer front (or the bar) straight in.
+- **Block in the drawer** (`block_in_drawer`): the block starts on its own
+  spot for this task, at (0.18, 0.06) beside the drawer's path, and H puts it
+  back there. Open the drawer all the way first. Pick the block up palm down,
+  lift it over the drawer front, and set it down **low** on the drawer bottom
+  near its front wall (do not drop it from above; reaching further in is past
+  the arm's limit), let go and lift straight out. Then close the drawer with
+  a fist on the front: the block rides in behind it.
+- **Grasp assist** (`--grasp-assist`) can hold the hand to the handle, under
+  the usual rule: thumb and another finger on the **handle** with the grip
+  closed. A pure hook (no thumb) does not engage it, and pushing the front
+  never does. Assisted episodes are flagged as always.
+
+Labels: one extra phase, `actuate` (the drawer moving toward the goal while
+the hand touches it), added at the end of the phase list so older episodes
+keep their meaning. A grasp is thumb-and-finger opposition on the handle or a
+hook (two or more fingers on it); a push may go straight from reach to
+actuate. Events: `first_touch`, `actuate_start`, `drawer_open`,
+`drawer_closed`, `release`, `regrasp`. Failure reasons, in order:
+`never_touched`, `not_opened` / `not_closed`, `not_released`, `not_settled`,
+`too_short`.
+
+`block_in_drawer` is an **ordered** task with steps. The labeler cuts it at
+each step's completion: a step ends once its own goal (drawer open; block
+resting inside) has held, at rest and let go of, for 0.5 s. Each stretch is
+labeled as its single task, and Studio draws a divider and name where each
+step starts, with per-step results beside the video. The episode's result is
+the end state; failure reasons, in order: `never_touched`,
+`drawer_not_opened`, `block_not_in_drawer`, `drawer_not_closed`,
+`block_fell_out`, `not_released`, `not_settled`, `too_short`. "Inside" means
+the block's centre is at least 1 cm inside the drawer's inner walls and it
+rests on the bottom, measured in the drawer's own frame. The drawer is
+shallow (walls 4 cm, front 5 cm) so a palm-down hand can set the block on
+its bottom without the palm hitting the front.
+
+Episodes also record `scene/joint/drawer_slide_pos` and `_vel`,
+hand contacts with the handle alone (`contacts/hand_drawer_handle`), and the
+drawer spec (joint, range, start, goal, cabinet spot) in `metadata.scene`.
+Not in scope yet: doors, lids, several drawers, and randomizing the drawer's
+spot or physics (drawer tasks have no `randomize` block). A hinged-lid box
+was tried for the right hand: wherever the cup and tray leave room, the lid's
+lip is at most 1 cm inside the arm's limits over its lift arc (3 cm needed),
+so it is not built. **Where to start if you pick it up:** put the box
+(16 × 16 × 8 cm) in front of the **left** hand, in place of the drawer (the
+two tasks never load together), centre about x 0.34–0.38, y 0.25. There a
+palm-down hand under the lip stays 3.5–8 cm inside the arm's limits from
+closed to 100°. Mount the hinge 1.5 cm below the lid rather than at its
+underside: that moves the balance point from 90° to about 80°, so the lid
+stays open once lifted past ~80° and the hand never has to reach past
+vertical.
 
 ### Optional forearm input
 

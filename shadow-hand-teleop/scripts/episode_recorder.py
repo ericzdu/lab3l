@@ -36,6 +36,7 @@ END_REASONS = ("user_stop", "reset", "viewer_closed", "max_duration", "error")
 CONTACT_GROUPS = ("thumb", "ff", "mf", "rf", "lf", "palm", "other_hand")
 TASK_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 EPISODE_PATTERN = re.compile(r"^\d{8}-\d{6}_.+_(\d{4,})$")
+ARTICULATION_AT_START = .005   # m: a drawer joint this close to the task's start counts as reset
 
 
 def relative_path(path):
@@ -118,9 +119,10 @@ class ContactTables:
     all-False contacts. Every object in `objects` (the cup plus any --props)
     gets the same contacts the cup always had: hand groups, arm, grip force,
     and support by the table, the tray and every other prop (a plate or a
-    block it is stacked on).
+    block it is stacked on). Each name in `handles` (an articulated prop such
+    as the drawer) also gets hand contacts with its handle geoms alone.
     """
-    def __init__(self, model, props=()):
+    def __init__(self, model, props=(), handles=()):
         n = model.ngeom
         body_names = [model.body(int(model.geom_bodyid[g])).name for g in range(n)]
         geom_names = [model.geom(g).name for g in range(n)]
@@ -139,12 +141,16 @@ class ContactTables:
         self.cup = np.array([body == "cup" for body in body_names])
         self.tray = np.array([body == "tray" for body in body_names])
         self.props = {name: np.array([body == name for body in body_names]) for name in props}
+        self.handles = {name: np.array([body == name and geom.startswith(f"{name}_handle")
+                                        for body, geom in zip(body_names, geom_names)])
+                        for name in handles}
         self.table = np.array([name == "worktop" or name.startswith("table_leg_")
                                for name in geom_names])
         self.limb = {side: (self.hand_group[side] >= 0) | self.arm[side] for side in SIDES}
         missing = [name for name, mask in (("cup", self.cup), ("tray", self.tray),
                                            ("worktop/table_leg_*", self.table),
-                                           *self.props.items())
+                                           *self.props.items(),
+                                           *((f"{name} handle", mask) for name, mask in self.handles.items()))
                    if not mask.any()]
         # Supports each prop is checked against: any prop can be a task target.
         self.supports = {"table": self.table, "tray": self.tray, **self.props}
@@ -194,11 +200,13 @@ class ContactTables:
             for support, other in self.supports.items():
                 if support != name:
                     result[f"{name}_{support}"] = touching(mask, other)
+        for name, mask in self.handles.items():
+            result[f"hand_{name}_handle"] = self._object(model, data, mask, index, g1, g2)[0]
         return result
 
 
 # name -> (dtype, per-sample shape given model); used for buffers and checks.
-def dataset_layout(model, props=()):
+def dataset_layout(model, props=(), articulation=None):
     k = len(FINGER_TARGET_NAMES)
     layout = {
         "time/sim": (np.float64, ()), "time/wall": (np.float64, ()),
@@ -231,6 +239,11 @@ def dataset_layout(model, props=()):
             f"contacts/hand_{name}": (bool, (2, len(CONTACT_GROUPS))),
             f"contacts/arm_{name}": (bool, (2,)), f"contacts/hand_{name}_force": (np.float32, (2,)),
             **{f"contacts/{name}_{support}": (bool, ()) for support in supports if support != name}})
+    # An articulated task (open_drawer): its joint and hand-handle contacts.
+    if articulation is not None:
+        joint, prop = articulation["joint"], articulation["prop"]
+        layout.update({f"scene/joint/{joint}_pos": (np.float64, ()), f"scene/joint/{joint}_vel": (np.float64, ()),
+                       f"contacts/hand_{prop}_handle": (bool, (2, len(CONTACT_GROUPS)))})
     return layout
 
 
@@ -278,6 +291,11 @@ class EpisodeRecorder:
         self.scene_config = scene_config
         self.scene_objects = tuple(scene_objects)
         self.tracked = self.props + self.scene_objects
+        # The task's articulated joint (open_drawer / close_drawer, or a step of
+        # block_in_drawer) whose prop is in the scene, or None.
+        from workspace_scene import task_scene_articulation
+        articulation = task_scene_articulation(task)
+        self.articulation = articulation if articulation and articulation["prop"] in self.props else None
         self.scene_info = self._scene_info()
         # randomize.sample() result (seed and sampled values), or None: stored so
         # a randomized episode can be rebuilt exactly.
@@ -291,8 +309,12 @@ class EpisodeRecorder:
         self.auto_label = auto_label
         # GraspAssist (--grasp-assist) or None; recorded per sample and in metadata.
         self.assist = assist
-        self.contacts = ContactTables(model, self.tracked)
-        self.layout = dataset_layout(model, self.tracked)
+        handles = (self.articulation["prop"],) if self.articulation else ()
+        self.contacts = ContactTables(model, self.tracked, handles)
+        self.layout = dataset_layout(model, self.tracked, self.articulation)
+        if self.articulation:
+            joint = model.joint(self.articulation["joint"])
+            self.joint_index = (int(joint.qposadr[0]), int(joint.dofadr[0]))
         self.cup_body = model.body("cup").id
         self.prop_bodies = {name: model.body(name).id for name in self.tracked}
         self.recording = False
@@ -310,6 +332,17 @@ class EpisodeRecorder:
         from workspace_scene import PROPS
         import object_assets
         info = {}
+        from workspace_scene import articulation_range, handle_offset, task_starts
+        articulation = self.articulation
+        if articulation:
+            # Stored so the labeler and replay never depend on current constants.
+            info["articulation"] = {**articulation, "range": list(articulation_range(articulation)),
+                                    "xy": list(PROPS[articulation["prop"]]["xy"]),
+                                    "handle_offset": [round(float(v), 6) for v in handle_offset(articulation["prop"])]}
+        # Props a task moves from their usual spot (block_in_drawer's block).
+        starts = {name: list(xy) for name, xy in task_starts(self.task).items() if name in self.props}
+        if starts:
+            info["starts"] = starts
         assets = {name: object_assets.summary(PROPS[name]["asset"]) for name in self.props
                   if PROPS[name]["type"] == "asset"}
         if assets:
@@ -469,6 +502,10 @@ class EpisodeRecorder:
             row[f"scene/{name}_linvel"] = velocity[3:].copy()
         for name, value in self.contacts.measure(model, data).items():
             row["contacts/" + name] = value
+        if self.articulation:
+            joint = self.articulation["joint"]
+            row[f"scene/joint/{joint}_pos"] = data.qpos[self.joint_index[0]]
+            row[f"scene/joint/{joint}_vel"] = data.qvel[self.joint_index[1]]
         row["assist/active"] = [bool(self.assist and self.assist.active[side]) for side in SIDES]
 
         for name, value in row.items():
@@ -585,8 +622,16 @@ class EpisodeRecorder:
         return self.object_at_start(data, "cup", max_offset, max_tilt_deg)
 
     def object_at_start(self, data, name, max_offset=.015, max_tilt_deg=10.):
-        """True if `name` rests at its start pose; tilt is checked for upright objects only."""
-        from workspace_scene import TASKS, object_start
+        """True if `name` rests at its start pose; tilt is checked for upright objects only.
+
+        An articulated prop (the drawer) is at its start when its joint is within
+        5 mm of the task's start value.
+        """
+        from workspace_scene import TASKS, is_articulated, object_start
+        if is_articulated(name):
+            if not self.articulation or self.articulation["prop"] != name:
+                return True
+            return bool(abs(data.qpos[self.joint_index[0]] - self.articulation["start"]) <= ARTICULATION_AT_START)
         body = data.body(name)
         z = body.xmat.reshape(3, 3)[2, 2]
         tilt = np.degrees(np.arccos(np.clip(z, -1, 1)))

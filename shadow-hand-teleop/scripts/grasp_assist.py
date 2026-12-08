@@ -53,7 +53,11 @@ class GraspAssist:
         from episode_recorder import ContactTables
         self.model, self.hands = model, hands
         self.objects = list(objects)
-        self.contacts = ContactTables(model, [o for o in self.objects if o != "cup"])
+        from workspace_scene import is_articulated
+        # An articulated prop (the drawer) is held by its handle only: a push on
+        # its front with a closed fist must not weld the hand to it.
+        self.handles = [o for o in self.objects if is_articulated(o)]
+        self.contacts = ContactTables(model, [o for o in self.objects if o != "cup"], self.handles)
         self.welds = {(side, obj): model.equality(weld_name(side, obj)).id
                       for side in SIDES for obj in self.objects}
         self.palms = {side: model.body(palm_name(side)).id for side in SIDES}
@@ -68,7 +72,7 @@ class GraspAssist:
         measured = self.contacts.measure(self.model, data)
         result = {side: {} for side in SIDES}
         for obj in self.objects:
-            hand = measured[f"hand_{obj}"]
+            hand = measured[f"hand_{obj}_handle" if obj in self.handles else f"hand_{obj}"]
             for s, side in enumerate(SIDES):
                 result[side][obj] = (bool(hand[s, 0]), bool(hand[s, 1:5].any()), bool(hand[s, :6].any()))
         return result

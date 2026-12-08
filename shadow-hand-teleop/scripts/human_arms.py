@@ -115,6 +115,9 @@ class HumanArmController(SphericalArmController):
 
     def reset(self,data):
         mujoco.mj_resetData(self.model,data)
+        # Articulated task start (setup(task=...)): e.g. close_drawer begins open.
+        for adr, value in getattr(self, "joint_starts", {}).items():
+            data.qpos[adr] = value
         self.forearm_targets={s: None for s in SIDES}
         self.forearm_directions={s: None for s in SIDES}
         self.reach_errors={s: 0. for s in SIDES}
