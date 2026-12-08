@@ -8,11 +8,34 @@ import { cn } from "@/lib/utils";
 import { loadEpisodeFrames, loadScene, type LoadedScene } from "../sim/loader";
 import { SceneRenderer } from "../sim/renderer";
 import { PHASE_COLORS, phaseInk, type EpisodeInfo } from "../sim/types";
+import type { ImportedVideo } from "@/lib/importEpisode";
 
 const SPEEDS = [0.5, 1, 2];
 
-/** The MuJoCo replay of one recorded episode, for the Dataset page. */
-export default function EpisodePlayer({ episode }: { episode: EpisodeInfo }) {
+/** Where a camera video should be at replay time t (its frames carry their sim time). */
+function videoTime(video: ImportedVideo, t: number) {
+  const ft = video.frameTime;
+  if (!ft || !ft.length || !video.fps) return t;
+  let lo = 0, hi = ft.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (ft[mid] <= t) lo = mid;
+    else hi = mid - 1;
+  }
+  return (lo + 0.5) / video.fps;
+}
+
+/**
+ * The MuJoCo replay of one recorded episode. Frames come from the site's
+ * episodes/ folder unless given (imported recordings); camera videos, if any,
+ * follow the replay.
+ */
+export default function EpisodePlayer({ episode, frames: givenFrames, videos = [] }: {
+  episode: EpisodeInfo; frames?: Float32Array; videos?: ImportedVideo[];
+}) {
+  const videoEls = useRef<(HTMLVideoElement | null)[]>([]);
+  const videosRef = useRef(videos);
+  videosRef.current = videos;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<SceneRenderer | null>(null);
   const sceneRef = useRef<LoadedScene | null>(null);
@@ -42,7 +65,7 @@ export default function EpisodePlayer({ episode }: { episode: EpisodeInfo }) {
     }
     Promise.all([
       loadScene(episode.task, (done, total) => !cancelled && setLoading(`Loading the scene… ${done} / ${total} files`)),
-      loadEpisodeFrames(episode),
+      givenFrames ? Promise.resolve(givenFrames) : loadEpisodeFrames(episode),
     ])
       .then(([scene, frames]) => {
         if (cancelled) {
@@ -72,6 +95,19 @@ export default function EpisodePlayer({ episode }: { episode: EpisodeInfo }) {
       scene.data.qpos.set(frames.subarray(k * episode.nq, (k + 1) * episode.nq));
       scene.mj.mj_kinematics(scene.model, scene.data);
       renderer.render(scene.data);
+      videosRef.current.forEach((video, i) => {
+        const el = videoEls.current[i];
+        if (!el || el.readyState < 1) return;
+        const target = Math.min(videoTime(video, play.time), el.duration || Infinity);
+        if (play.playing) {
+          el.playbackRate = play.speed;
+          if (el.paused) el.play().catch(() => {});
+          if (Math.abs(el.currentTime - target) > 0.3) el.currentTime = target;
+        } else {
+          if (!el.paused) el.pause();
+          if (!el.seeking && Math.abs(el.currentTime - target) > 0.02) el.currentTime = target;
+        }
+      });
       if (now - lastUi > 100) {
         setTime(play.time);
         lastUi = now;
@@ -89,7 +125,7 @@ export default function EpisodePlayer({ episode }: { episode: EpisodeInfo }) {
       sceneRef.current = null;
       framesRef.current = null;
     };
-  }, [episode]);
+  }, [episode, givenFrames]);
 
   const togglePlay = () => {
     playRef.current.playing = !playRef.current.playing;
@@ -140,6 +176,21 @@ export default function EpisodePlayer({ episode }: { episode: EpisodeInfo }) {
           </span>
         )}
       </div>
+
+      {videos.length > 0 && (
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          {videos.map((v, i) => (
+            <figure key={v.url} className="overflow-hidden rounded-lg border bg-muted">
+              <video ref={(el) => { videoEls.current[i] = el; }} src={v.url} muted playsInline preload="auto"
+                aria-label={`${v.camera} camera video`} className="block aspect-video w-full bg-black" />
+              <figcaption className="px-2.5 py-1.5 text-xs text-muted-foreground">
+                Camera: {v.camera} <span className="font-mono">({v.fileName})</span>
+                {!v.frameTime && " · no frame times in the recording, timing is approximate"}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <Button size="icon" className="rounded-full" onClick={togglePlay} aria-label={playing ? "Pause" : "Play"}>

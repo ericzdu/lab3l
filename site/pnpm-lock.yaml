@@ -23,6 +23,9 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
+      h5wasm:
+        specifier: ^0.11.0
+        version: 0.11.0
       lucide-react:
         specifier: ^1.88.0
         version: 1.88.0(@types/react@19.3.3)(react@19.3.1)
@@ -1226,6 +1229,14 @@ packages:
 
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
+
+  h5wasm@0.11.0:
+    resolution: {integrity: sha512-D3/GNiq8BXadEwzO+VCnZ3R6Ir2wdNRibNp93VGiIbJTNOEbIYubeKCnS1zcKvXhTpDgwYk7fmfWEhdtOZBf0g==}
+    peerDependencies:
+      h5wasm-plugins: ^0.4.0
+    peerDependenciesMeta:
+      h5wasm-plugins:
+        optional: true
 
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
@@ -2552,6 +2563,8 @@ snapshots:
   get-nonce@1.0.1: {}
 
   graceful-fs@4.2.12: {}
+
+  h5wasm@0.11.0: {}
 
   jiti@2.7.0: {}
 
