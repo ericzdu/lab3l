@@ -76,11 +76,30 @@ choose the collision model: [ADDING_OBJECTS.md](shadow-hand-teleop/docs/ADDING_O
 
 ## Status
 
-A working prototype, not a validated controller or a trained policy. Known
-limits: fixed shoulder positions limit reach; finger spread and thumb rotation
-are not retargeted; success labels are heuristics not yet checked against human
-labels. Details: [TEAM_SETUP.md §6](shadow-hand-teleop/TEAM_SETUP.md).
-The real-object placeholders still need replacing with SAM 3D meshes of the team's own objects.
+### What works
+
+Recording works end to end: every attempt is saved as HDF5 with robot state,
+inputs, object poses, contacts and video, and automatically labeled with
+phases, a failure reason and a confidence score. Keyboard/webcam modes and
+scripted demos let anyone test without the headset, and CI runs the tests on
+every PR. The public site runs the simulation and replays episodes right in
+the browser.
+
+### What doesn't (yet)
+
+The robot's shoulders are fixed in place, so some spots on the table are out
+of reach. Hand retargeting doesn't yet copy finger spread or every thumb
+movement. Letting go can sometimes tip the cup over. A few objects are still
+YCB placeholders, to be replaced with SAM 3D scans of our own objects.
+Details: [TEAM_SETUP.md §6](shadow-hand-teleop/TEAM_SETUP.md).
+
+### What's next
+
+Make `cup_to_tray` really reliable by smoothing out the release and collecting
+a larger set of clean demonstrations. Spot-check the automatic labels by hand
+to build trust in them, and add a top-down workspace view so researchers can
+see where objects and hands are. With that dataset, train a first baseline
+policy and report its success rate in simulation.
 
 ## Repository layout
 
