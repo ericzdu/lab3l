@@ -3,7 +3,8 @@
 Apple Vision Pro as a real-time teleoperation interface for robot manipulation
 in simulation. Hand tracking drives simulated Shadow Hands on human-shaped arms
 in MuJoCo, and every attempt is recorded as a labeled demonstration for later
-robot policy training.
+robot policy training. 
+Link: https://github.com/ericzdu/lab3l
 
 ## What's built
 
